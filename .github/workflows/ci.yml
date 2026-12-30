@@ -21,8 +21,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install backend dependencies
-        run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
+      - name: Install backend and sibling ML dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt && pip install -e ../ml
+      - name: Verify Alembic migrations and rollback
+        env:
+          DATABASE_URL: sqlite:///./ci_mig_check.db
+        run: alembic upgrade head && alembic downgrade 0006_phase08_trends && alembic upgrade head && rm -f ci_mig_check.db
       - name: Ruff lint
         run: ruff check app tests
       - name: Ruff format check

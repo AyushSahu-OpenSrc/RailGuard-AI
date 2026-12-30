@@ -64,6 +64,19 @@ def test_advisory_only_cannot_be_disabled() -> None:
         Settings(advisory_only=False)
 
 
+def test_cookie_samesite_none_requires_secure_https() -> None:
+    with pytest.raises(ValidationError):
+        Settings(app_env="development", cookie_secure=False, cookie_samesite="none")
+    prod_ok = Settings(
+        app_env="production",
+        secret_key="S" * 48,
+        cookie_secure=True,
+        cookie_samesite="none",
+    )
+    assert prod_ok.cookie_samesite == "none"
+    assert prod_ok.effective_cookie_secure is True
+
+
 def test_production_hides_openapi_docs_and_sets_hsts(tmp_path: Path) -> None:
     db_path = tmp_path / "prod_test.db"
     prod_app = create_app(

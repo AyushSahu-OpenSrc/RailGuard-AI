@@ -48,7 +48,8 @@ ml/artifacts/
 Thumbs.db
 Desktop.ini
 
-# IDEs
+# IDEs & Local Release Archives
 .vscode/*
 !.vscode/extensions.json
 .idea/
+*.zip

@@ -393,6 +393,12 @@ def decide_agent_workflow(
     ).scalar_one_or_none()
     if wf is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow not found.")
+    allowed = _allowed_divisions(user)
+    if allowed is not None and wf.division_scope not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to review workflows in this division scope.",
+        )
 
     wf.approval_status = payload.decision
     wf.review_rationale = payload.rationale.strip()

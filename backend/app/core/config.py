@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     max_failed_login_attempts: int = Field(default=5, ge=3, le=20)
     lockout_minutes: int = Field(default=15, ge=1, le=120)
     cookie_secure: bool | None = None
-    cookie_samesite: Literal["lax", "strict"] = "lax"
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     auth_rate_limit_per_minute: int = Field(default=30, ge=5, le=300)
 
     # Cookie names
@@ -74,6 +74,8 @@ class Settings(BaseSettings):
                 )
             if self.app_debug:
                 raise ValueError("APP_DEBUG must be false in production.")
+        if self.cookie_samesite == "none" and not self.effective_cookie_secure:
+            raise ValueError("COOKIE_SAMESITE='none' requires COOKIE_SECURE=true (HTTPS only).")
         return self
 
     @property

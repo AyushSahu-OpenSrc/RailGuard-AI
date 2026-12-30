@@ -226,14 +226,32 @@ def train_forecast_models(
     }
 
 
+def _model_visible(mv: ModelVersion, allowed: set[str] | None, db: DbDep) -> bool:
+    if allowed is None:
+        return True
+    scope = str((mv.metrics_json or {}).get("division_scope", "")).upper()
+    if scope in allowed:
+        return True
+    if mv.training_batch_id:
+        batch = db.execute(
+            select(DatasetBatch).where(DatasetBatch.id == mv.training_batch_id)
+        ).scalar_one_or_none()
+        if batch is not None:
+            b_divs = {d.strip().upper() for d in (batch.division_scopes or [])}
+            return bool(b_divs and b_divs.issubset(allowed))
+    return False
+
+
 @router.get("/models")
-def list_models(_user: ReadPredDep, db: DbDep) -> list[dict[str, Any]]:
-    """List persisted synthetic model evaluation versions."""
+def list_models(user: ReadPredDep, db: DbDep) -> list[dict[str, Any]]:
+    """List persisted synthetic model evaluation versions scoped by ABAC."""
+    allowed = _allowed_divisions(user)
     rows = (
         db.execute(select(ModelVersion).order_by(ModelVersion.created_at.desc()).limit(30))
         .scalars()
         .all()
     )
+    visible = [m for m in rows if _model_visible(m, allowed, db)]
     return [
         {
             "id": m.id,
@@ -247,7 +265,7 @@ def list_models(_user: ReadPredDep, db: DbDep) -> list[dict[str, Any]]:
             "disclaimer": m.disclaimer,
             "created_at": m.created_at.isoformat(),
         }
-        for m in rows
+        for m in visible
     ]
 
 
@@ -264,6 +282,11 @@ def export_model_report(
     if mv is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Model version not found."
+        )
+    if not _model_visible(mv, _allowed_divisions(user), db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to export this model version.",
         )
 
     append_audit_event(

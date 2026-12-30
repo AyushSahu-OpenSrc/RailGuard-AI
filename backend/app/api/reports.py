@@ -122,6 +122,9 @@ def list_report_catalog(
         .scalars()
         .all()
     ):
+        b_divs = {d.strip().upper() for d in (b.division_scopes or [])}
+        if allowed is not None and not (b_divs & allowed):
+            continue
         items.append(
             {
                 "id": b.id,
@@ -189,6 +192,9 @@ def list_report_catalog(
         .all()
     ):
         mj = m.metrics_json or {}
+        m_scope = str(mj.get("division_scope", "ALL")).upper()
+        if allowed is not None and m_scope not in allowed:
+            continue
         items.append(
             {
                 "id": m.id,
@@ -235,12 +241,16 @@ def export_central_report(
     code = item_id[:8]
     rows: list[tuple[str, str]] = []
 
+    allowed = _allowed_divisions(user)
     if report_type == "provenance":
         obj = db.execute(
             select(DatasetBatch).where(DatasetBatch.id == item_id)
         ).scalar_one_or_none()
         if obj is None:
             raise HTTPException(status_code=404, detail="Report source not found.")
+        b_divs = {d.strip().upper() for d in (obj.division_scopes or [])}
+        if allowed is not None and not (b_divs & allowed):
+            raise HTTPException(status_code=403, detail="Access denied for division scope.")
         code = obj.batch_code
         rows = [
             ("Batch Code", obj.batch_code),
@@ -258,6 +268,8 @@ def export_central_report(
         ).scalar_one_or_none()
         if obj_c is None:
             raise HTTPException(status_code=404, detail="Report source not found.")
+        if allowed is not None and obj_c.division_scope not in allowed:
+            raise HTTPException(status_code=403, detail="Access denied for division scope.")
         code = obj_c.comparison_code
         rows = [
             ("Comparison Code", obj_c.comparison_code),
@@ -274,6 +286,8 @@ def export_central_report(
         ).scalar_one_or_none()
         if obj_t is None:
             raise HTTPException(status_code=404, detail="Report source not found.")
+        if allowed is not None and obj_t.division_scope not in allowed:
+            raise HTTPException(status_code=403, detail="Access denied for division scope.")
         code = obj_t.analysis_code
         rows = [
             ("Analysis Code", obj_t.analysis_code),
@@ -292,6 +306,9 @@ def export_central_report(
         ).scalar_one_or_none()
         if obj_m is None:
             raise HTTPException(status_code=404, detail="Report source not found.")
+        m_scope = str((obj_m.metrics_json or {}).get("division_scope", "ALL")).upper()
+        if allowed is not None and m_scope not in allowed:
+            raise HTTPException(status_code=403, detail="Access denied for division scope.")
         code = obj_m.model_code
         rows = [
             ("Model Code", obj_m.model_code),
@@ -410,6 +427,9 @@ def decide_human_review(
     ).scalar_one_or_none()
     if rec is None:
         raise HTTPException(status_code=404, detail="Review record not found.")
+    allowed = _allowed_divisions(user)
+    if allowed is not None and rec.division_scope not in allowed:
+        raise HTTPException(status_code=403, detail="Access denied for division scope.")
 
     rec.review_status = payload.review_status
     rec.rationale = payload.rationale.strip()
