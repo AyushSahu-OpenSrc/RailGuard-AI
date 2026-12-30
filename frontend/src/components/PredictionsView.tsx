@@ -20,9 +20,10 @@ import {
 } from "../api";
 import type { DatasetBatch, ModelVersionItem } from "../types";
 import { ChartIcon, TableIcon } from "./Icons";
+import { SensitivityLabPanel } from "./SensitivityLabPanel";
 import { AlertBanner, EmptyState, GlassCard, KpiTile, StatusBadge, TabBar } from "./ui";
 
-type PredTab = "compare" | "forecasts" | "explain" | "card";
+type PredTab = "compare" | "forecasts" | "explain" | "card" | "robustness";
 
 interface PredictionsViewProps {
   initialBatchId?: string | null;
@@ -303,6 +304,7 @@ export function PredictionsView({
               { id: "forecasts", label: `Track Forecasts (${active.metrics_json.forecasts_preview.length})` },
               { id: "explain", label: "Feature Explainability" },
               { id: "card", label: "Model Card" },
+              { id: "robustness", label: "Robustness Lab" },
             ]}
           />
 
@@ -541,6 +543,9 @@ export function PredictionsView({
                 </div>
               </div>
             </GlassCard>
+          )}
+          {tab === "robustness" && (
+            <SensitivityLabPanel batchId={batchId} randomSeed={seed} />
           )}
         </>
       )}

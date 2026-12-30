@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from railguard_ml.forecasting import ForecastInputPoint, train_and_evaluate_suite
+from railguard_ml.sensitivity import run_sensitivity_experiments
 from sqlalchemy import select
 
 from app.api.deps import DbDep, get_client_ip, get_request_id, require_permission
@@ -40,6 +41,15 @@ class TrainForecastRequest(BaseModel):
     random_seed: int = Field(default=42, ge=1, le=999999)
     horizon_runs: int = Field(default=1, ge=1, le=4)
     repeated_splits: int = Field(default=5, ge=1, le=10)
+
+
+class SensitivityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dataset_batch_id: str
+    division_scope: str | None = Field(default=None, max_length=16)
+    random_seed: int = Field(default=42, ge=1, le=999999)
+    repeated_splits: int = Field(default=3, ge=1, le=5)
 
 
 def _allowed_divisions(user: User) -> set[str] | None:
@@ -370,3 +380,98 @@ def export_model_report(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{mv.model_code}.csv"'},
     )
+
+
+@router.post("/sensitivity")
+def evaluate_sensitivity(
+    payload: SensitivityRequest,
+    user: ReadPredDep,
+    db: DbDep,
+) -> dict[str, Any]:
+    """Run reproducible ML robustness & chronological temporal holdout sweeps."""
+    batch = db.execute(
+        select(DatasetBatch).where(DatasetBatch.id == payload.dataset_batch_id)
+    ).scalar_one_or_none()
+    if batch is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Dataset batch not found."
+        )
+
+    allowed = _allowed_divisions(user)
+    req_div = payload.division_scope.strip().upper() if payload.division_scope else None
+    if req_div == "ALL":
+        req_div = None
+    if allowed is not None:
+        if req_div is not None and req_div not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Not authorized for the requested division scope.",
+            )
+        batch_divs = {d.upper() for d in (batch.division_scopes or [])}
+        accessible = sorted(batch_divs & allowed)
+        if not accessible:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No division scope access to this batch.",
+            )
+        effective_divs: set[str] | None = {req_div} if req_div else set(accessible)
+    else:
+        effective_divs = {req_div} if req_div else None
+
+    obs_stmt = select(DefectObservation).where(DefectObservation.dataset_batch_id == batch.id)
+    if effective_divs is not None:
+        obs_stmt = obs_stmt.where(DefectObservation.division_scope.in_(effective_divs))
+    observations = db.execute(obs_stmt).scalars().all()
+    if not observations:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No observations available for sensitivity analysis.",
+        )
+
+    runs_map = {
+        r.id: r
+        for r in db.execute(select(InspectionRun).where(InspectionRun.dataset_batch_id == batch.id))
+        .scalars()
+        .all()
+    }
+    specs_map = {
+        s.id: s
+        for s in db.execute(
+            select(ResearchSpecimen).where(ResearchSpecimen.dataset_batch_id == batch.id)
+        )
+        .scalars()
+        .all()
+    }
+
+    points: list[ForecastInputPoint] = []
+    for obs in observations:
+        run = runs_map.get(obs.inspection_run_id)
+        if run is None:
+            continue
+        spec = specs_map.get(obs.specimen_id) if obs.specimen_id else None
+        points.append(
+            ForecastInputPoint(
+                obs_id=obs.id,
+                track_key=obs.track_defect_uid or (spec.specimen_code if spec else obs.id),
+                specimen_id=obs.specimen_id,
+                specimen_code=spec.specimen_code if spec else None,
+                division_scope=obs.division_scope,
+                zone_label=obs.zone_label,
+                defect_family=obs.defect_family,
+                run_sequence=run.run_sequence,
+                run_date=run.run_date,
+                exposure_index=run.exposure_index,
+                size_index=obs.size_index,
+                amplitude_index=obs.amplitude_index,
+                is_duplicate_flag=bool(obs.is_duplicate_flag),
+            )
+        )
+
+    result = run_sensitivity_experiments(
+        points,
+        random_seed=payload.random_seed,
+        repeated_splits=payload.repeated_splits,
+    )
+    result["dataset_batch_id"] = batch.id
+    result["batch_code"] = batch.batch_code
+    return result

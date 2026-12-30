@@ -102,6 +102,7 @@ export type AppView =
   | "digital_twin"
   | "agents"
   | "evidence"
+  | "simulator"
   | "reports"
   | "help_demo"
   | "datasets"

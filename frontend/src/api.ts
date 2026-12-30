@@ -858,3 +858,60 @@ export async function decideHumanReview(
 export async function fetchDashboardSummary(): Promise<DashboardSummary> {
   return apiRequest<DashboardSummary>("/api/v1/dashboard/summary");
 }
+
+export interface SensitivityPoint {
+  condition: string;
+  level_label: string;
+  level_value: number;
+  status: string;
+  usable_pairs: number;
+  unique_tracks: number;
+  best_model: string | null;
+  best_test_rmse: number | null;
+  best_test_mae: number | null;
+  baseline_test_rmse: number | null;
+  coverage_90_pct: number | null;
+  interval_half_width_90: number | null;
+  elapsed_ms: number;
+}
+
+export interface SensitivityReport {
+  dataset_batch_id: string;
+  batch_code: string;
+  random_seed: number;
+  repeated_splits: number;
+  total_input_observations: number;
+  independent_assets: number;
+  irregular_interval_rate_pct: number;
+  missing_sweep: SensitivityPoint[];
+  noise_sweep: SensitivityPoint[];
+  outlier_sweep: SensitivityPoint[];
+  duplicate_sweep: SensitivityPoint[];
+  temporal_holdout: {
+    train_pairs: number;
+    test_pairs: number;
+    models: {
+      model_name: string;
+      train_pairs: number;
+      test_pairs: number;
+      mae: number;
+      rmse: number;
+      r2: number;
+      vs_baseline_rmse_pct: number;
+      training_ms: number;
+      inference_ms: number;
+    }[];
+  };
+  disclaimer: string;
+}
+
+export async function runSensitivityExperiments(payload: {
+  dataset_batch_id: string;
+  random_seed?: number;
+  repeated_splits?: number;
+}): Promise<SensitivityReport> {
+  return apiRequest<SensitivityReport>("/api/v1/predictions/sensitivity", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

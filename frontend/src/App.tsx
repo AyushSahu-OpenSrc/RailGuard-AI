@@ -55,6 +55,7 @@ const PredictionsView = lazy(() => import("./components/PredictionsView"));
 const DigitalTwinView = lazy(() => import("./components/DigitalTwinView"));
 const AgentsView = lazy(() => import("./components/AgentsView"));
 const EvidenceExplorerView = lazy(() => import("./components/EvidenceExplorerView"));
+const MaintenanceSimulatorView = lazy(() => import("./components/MaintenanceSimulatorView"));
 const ReportsView = lazy(() => import("./components/ReportsView"));
 const HelpDemoView = lazy(() => import("./components/HelpDemoView"));
 
@@ -134,6 +135,12 @@ const NAV_ITEMS: NavItem[] = [
     requiredPermission: "analysis:read",
   },
   {
+    id: "simulator",
+    label: "Decision Simulator",
+    group: "Research Pipeline",
+    requiredPermission: "analysis:read",
+  },
+  {
     id: "reports",
     label: "Reports & Reviews",
     group: "Research Pipeline",
@@ -177,6 +184,7 @@ const VIEW_TITLES: Record<AppView, string> = {
   digital_twin: "Interactive Virtual Rail & Weld Digital Twin",
   agents: "Bounded Agentic AI Orchestration",
   evidence: "Research Evidence Explorer & PS 07 Traceability",
+  simulator: "Maintenance Decision Support Simulator",
   reports: "Research Reports & Human Review Console",
   help_demo: "Help, Documentation & Guided Demo",
   datasets: "Dataset Management & Provenance",
@@ -198,6 +206,7 @@ function renderNavIcon(id: AppView) {
   if (id === "digital_twin") return <CubeIcon className={cls} />;
   if (id === "agents") return <BotIcon className={cls} />;
   if (id === "evidence") return <DatabaseIcon className={cls} />;
+  if (id === "simulator") return <TrendIcon className={cls} />;
   if (id === "reports") return <ReportIcon className={cls} />;
   if (id === "help_demo") return <HelpIcon className={cls} />;
   if (id === "datasets") return <DatabaseIcon className={cls} />;
@@ -217,6 +226,7 @@ export function App() {
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
   const [selectedTwinSpecimenId, setSelectedTwinSpecimenId] = useState<string | null>(null);
+  const [selectedTwinStepIdx, setSelectedTwinStepIdx] = useState<number | null>(null);
   const [selectedTwinBatchId, setSelectedTwinBatchId] = useState<string | null>(null);
   const [selectedSpecimenCode, setSelectedSpecimenCode] = useState<string | null>(null);
   const [selectedBatchCode, setSelectedBatchCode] = useState<string | null>(null);
@@ -1045,7 +1055,11 @@ export function App() {
                 <DigitalTwinView
                   initialSpecimenId={selectedTwinSpecimenId}
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
-                  onBatchChange={(bid) => syncSelectedBatch(bid, null)}
+                  initialStepIdx={selectedTwinStepIdx}
+                  onBatchChange={(bid) => {
+                    setSelectedTwinStepIdx(null);
+                    syncSelectedBatch(bid, null);
+                  }}
                   onNavigate={(view) => setActiveView(view)}
                 />
               )}
@@ -1061,12 +1075,20 @@ export function App() {
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
                   onBatchChange={(bid) => syncSelectedBatch(bid, null)}
                   onNavigate={(view) => setActiveView(view)}
-                  onOpenTwinSpecimen={(specimenId, batchId, specimenCode) => {
+                  onOpenTwinSpecimen={(specimenId, batchId, specimenCode, stepIdx) => {
                     syncSelectedBatch(batchId, null);
                     setSelectedTwinSpecimenId(specimenId);
+                    setSelectedTwinStepIdx(stepIdx);
                     setSelectedSpecimenCode(specimenCode);
                     setActiveView("digital_twin");
                   }}
+                />
+              )}
+              {activeView === "simulator" && user.permissions.includes("analysis:read") && (
+                <MaintenanceSimulatorView
+                  initialBatchId={selectedBatchId ?? selectedTwinBatchId}
+                  onBatchChange={(bid) => syncSelectedBatch(bid, null)}
+                  onNavigate={(view) => setActiveView(view)}
                 />
               )}
               {activeView === "reports" && user.permissions.includes("analysis:read") && (

@@ -26,7 +26,12 @@ interface EvidenceExplorerViewProps {
   initialBatchId?: string | null;
   onBatchChange?: (batchId: string) => void;
   onNavigate?: (view: AppView) => void;
-  onOpenTwinSpecimen?: (specimenId: string, batchId: string, specimenCode: string) => void;
+  onOpenTwinSpecimen?: (
+    specimenId: string,
+    batchId: string,
+    specimenCode: string,
+    stepIdx: number,
+  ) => void;
 }
 
 type ExplorerTab = "lineage" | "traceability" | "replay";
@@ -701,10 +706,12 @@ export function EvidenceExplorerView({
             {onOpenTwinSpecimen && (
               <button
                 type="button"
-                onClick={() => onOpenTwinSpecimen(specimen.id, batchId, specimen.specimen_code)}
+                onClick={() =>
+                  onOpenTwinSpecimen(specimen.id, batchId, specimen.specimen_code, replayIdx)
+                }
                 className="rg-btn-primary mt-5 w-full !py-2 !text-xs"
               >
-                Open in Dual 3D Digital Twin →
+                Open Cycle {replayIdx + 1} in Dual 3D Twin →
               </button>
             )}
           </GlassCard>

@@ -10,6 +10,7 @@ import { AlertBanner, EmptyState, GlassCard, StatusBadge } from "./ui";
 interface DigitalTwinViewProps {
   initialSpecimenId?: string | null;
   initialBatchId?: string | null;
+  initialStepIdx?: number | null;
   onBatchChange?: (batchId: string) => void;
   onNavigate?: (view: AppView) => void;
 }
@@ -299,6 +300,7 @@ function createRailViewport(
 export function DigitalTwinView({
   initialSpecimenId = null,
   initialBatchId = null,
+  initialStepIdx = null,
   onBatchChange,
   onNavigate,
 }: DigitalTwinViewProps = {}) {
@@ -313,6 +315,7 @@ export function DigitalTwinView({
   const [compareDual, setCompareDual] = useState(true);
   const [transparentMode, setTransparentMode] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playSpeed, setPlaySpeed] = useState<0.5 | 1 | 2>(1);
   const [inspectedSide, setInspectedSide] = useState<"baseline" | "current">("current");
   const [error, setError] = useState<string | null>(null);
 
@@ -348,7 +351,11 @@ export function DigitalTwinView({
         const chosen = match ?? res.specimens[0];
         if (chosen) {
           setSelectedId(chosen.id);
-          setStepIdx(Math.max(0, chosen.timeline.length - 1));
+          if (initialStepIdx !== null && initialStepIdx >= 0 && initialStepIdx < chosen.timeline.length) {
+            setStepIdx(initialStepIdx);
+          } else {
+            setStepIdx(Math.max(0, chosen.timeline.length - 1));
+          }
         } else {
           setSelectedId("");
         }
@@ -356,7 +363,7 @@ export function DigitalTwinView({
       .catch((err) =>
         setError(err instanceof ApiError ? err.message : "Could not load virtual specimens."),
       );
-  }, [batchId, initialSpecimenId]);
+  }, [batchId, initialSpecimenId, initialStepIdx]);
 
   const specimen = useMemo(
     () => specimens.find((s) => s.id === selectedId) ?? specimens[0] ?? null,
@@ -386,14 +393,15 @@ export function DigitalTwinView({
   const inspectedPoint = inspectedSide === "baseline" ? baselinePoint : activePoint;
   const inspectedSize = inspectedSide === "baseline" ? baselineSize : displayedSize;
 
-  // Smooth automated historical playback
+  // Smooth automated historical playback with adjustable speed
   useEffect(() => {
     if (!isPlaying || !specimen || specimen.timeline.length <= 1) return;
+    const intervalMs = Math.round(900 / playSpeed);
     const timer = window.setInterval(() => {
       setStepIdx((prev) => (prev + 1) % specimen.timeline.length);
-    }, 900);
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [isPlaying, specimen]);
+  }, [isPlaying, specimen, playSpeed]);
 
   // Mount dual synchronized (or single) Three.js studio viewports
   useEffect(() => {
@@ -475,7 +483,12 @@ export function DigitalTwinView({
   };
 
   return (
-    <div className="space-y-5" data-judge-target="digital_twin">
+    <div
+      className="space-y-5"
+      data-judge-target="digital_twin"
+      data-active-run-code={activePoint?.run_code ?? ""}
+      data-active-size-idx={activePoint ? activePoint.size_index.toFixed(2) : ""}
+    >
       <GlassCard>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -734,7 +747,19 @@ export function DigitalTwinView({
               {specimen.timeline.length > 0 && (
                 <div className="pt-1">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-rg-ink">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        aria-label="Previous inspection cycle"
+                        disabled={stepIdx <= 0}
+                        onClick={() => {
+                          setIsPlaying(false);
+                          setStepIdx((p) => Math.max(0, p - 1));
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-rg-ink disabled:opacity-40"
+                      >
+                        ←
+                      </button>
                       <button
                         type="button"
                         onClick={() => setIsPlaying((p) => !p)}
@@ -742,7 +767,29 @@ export function DigitalTwinView({
                       >
                         {isPlaying ? "Pause" : "Play"}
                       </button>
-                      <span>Progression Timeline: {activePoint?.run_code ?? "—"}</span>
+                      <button
+                        type="button"
+                        aria-label="Next inspection cycle"
+                        disabled={stepIdx >= specimen.timeline.length - 1}
+                        onClick={() => {
+                          setIsPlaying(false);
+                          setStepIdx((p) => Math.min(specimen.timeline.length - 1, p + 1));
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-rg-ink disabled:opacity-40"
+                      >
+                        →
+                      </button>
+                      <select
+                        aria-label="Playback speed"
+                        value={playSpeed}
+                        onChange={(e) => setPlaySpeed(Number(e.target.value) as 0.5 | 1 | 2)}
+                        className="rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-[10px] font-semibold text-rg-muted"
+                      >
+                        <option value={0.5}>0.5×</option>
+                        <option value={1}>1×</option>
+                        <option value={2}>2×</option>
+                      </select>
+                      <span className="ml-1">Cycle: {activePoint?.run_code ?? "—"}</span>
                       {hasDual && (
                         <StatusBadge tone="mint" className="!px-2 !py-0 !text-[10px]">
                           Camera Synced

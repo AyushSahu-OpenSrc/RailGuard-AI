@@ -40,7 +40,8 @@ interface JudgeSlide {
   title: string;
   tag: string;
   headline: string;
-  cue: string;
+  quickCue: string;
+  detailCue: string;
   targetView: AppView;
   highlightSelector: string;
 }
@@ -49,111 +50,132 @@ function buildJudgeSlides(stats: ScopedStats): JudgeSlide[] {
   return [
     {
       step: 1,
-      title: "Problem Statement",
+      title: "Railway Problem",
       tag: "PS 07",
-      headline: "Defect Growth Propagation Analysis in Rails & Welds",
-      cue: "Start at the Command Center. Click any virtual rail circle or weld diamond to inspect live synthetic history.",
+      headline: "From Hidden Defect to Maintenance Decision",
+      quickCue: "Overview of run-on-run USFD defect growth analysis.",
+      detailCue: "Repeated Ultrasonic Flaw Detection logs must be tracked longitudinally across rails and welds without silently fabricating missing data.",
       targetView: "overview",
       highlightSelector: "main",
     },
     {
       step: 2,
-      title: "Existing Research Gap",
-      tag: "Gap Fix",
-      headline: "Eliminating Silent Imputation & Asset Data Leakage",
-      cue: "RailGuard AI preserves NULL missing values, flags duplicates, and groups ML splits strictly by virtual asset.",
+      title: "Select Batch",
+      tag: "Provenance",
+      headline: stats.batchCode
+        ? `${stats.batchCode} (Seed ${stats.batchSeed ?? "—"})`
+        : "Reproducible Synthetic Inspection Batch",
+      quickCue: "Verify synthetic provenance tag and SHA-256 batch hash.",
+      detailCue: "Missing values remain NULL and duplicate observations are explicitly flagged for QA auditability.",
       targetView: "datasets",
       highlightSelector: "main",
     },
     {
       step: 3,
-      title: "Synthetic Dataset",
-      tag: "Batch",
-      headline: stats.batchCode
-        ? `${stats.batchCode} (Seed ${stats.batchSeed ?? "—"})`
-        : "Reproducible Synthetic Inspection History",
-      cue: "Every record carries a SHA-256 payload hash and explicit dimensionless synthetic provenance.",
+      title: "Locate Defect",
+      tag: "History",
+      headline: "Chronological USFD Observation Records",
+      quickCue: "Trace individual virtual rail/weld specimens over time.",
+      detailCue: "Every record links back to its authorized virtual track location, inspection run sequence, and dimensionless index values.",
       targetView: "history",
       highlightSelector: "main",
     },
     {
       step: 4,
-      title: "Historical Comparison",
+      title: "Compare Runs",
       tag: "Matching",
       headline: stats.comparisonCode
-        ? `${stats.comparisonCode} (${stats.comparisonCount} run(s) for batch)`
+        ? `${stats.comparisonCode} (${stats.comparisonCount} run(s))`
         : "Exact, Greedy & Optimal Hungarian Linkage",
-      cue: "Links successive inspection cycles and routes ambiguous proximity matches to human review.",
+      quickCue: "Link successive cycles; flag ambiguous proximity matches.",
+      detailCue: "Competing candidates within tolerance are routed to human review rather than silently merged.",
       targetView: "comparisons",
       highlightSelector: "main",
     },
     {
       step: 5,
-      title: "Growth Visualization",
-      tag: "Statistics",
+      title: "Defect Propagation",
+      tag: "Trends",
       headline: stats.trendCode
-        ? `${stats.trendCode} · ${stats.acceleratingTracks ?? 0} accelerating · ${stats.changeEvents ?? 0} shifts`
+        ? `${stats.trendCode} · ${stats.acceleratingTracks ?? 0} accel. · ${stats.changeEvents ?? 0} shifts`
         : "Theil-Sen Slope, Mann-Kendall & CUSUM",
-      cue: "Non-parametric trend analysis separates monotonic growth from random measurement noise.",
+      quickCue: "Identify accelerating growth tracks vs random noise.",
+      detailCue: "Non-parametric trend tests resist outlier spikes common in short ultrasonic inspection sequences.",
       targetView: "trends",
       highlightSelector: "main",
     },
     {
       step: 6,
-      title: "Forecasting & Uncertainty",
-      tag: "ML Engine",
-      headline: stats.modelCode
-        ? `${stats.modelCode}: ${stats.algorithmName ?? ""} (RMSE ${stats.testRmse?.toFixed(2) ?? "—"})`
-        : "5× Repeated Asset-Grouped Evaluation",
-      cue: "Validation-only model selection prevents test leakage; 90% residual-quantile intervals quantify uncertainty.",
-      targetView: "predictions",
-      highlightSelector: "main",
-    },
-    {
-      step: 7,
-      title: "Dual 3D Digital Twin",
+      title: "Dual 3D Replay",
       tag: "Dual 3D",
-      headline: "Synchronized Baseline vs Selected WebGL Viewports",
-      cue: "Drag or scroll either metallic steel rail viewport to rotate/zoom both in sync. Try Cross-Section or Play.",
+      headline: "Synchronized Baseline vs Selected 3D Twin",
+      quickCue: "Drag either viewport to rotate both in sync; try Play.",
+      detailCue: "Inspect metallic Vignoles rail/weld geometry with X-Ray, Cross-Section, adjustable playback speed (0.5×/1×/2×), and cycle handoff.",
       targetView: "digital_twin",
       highlightSelector: '[data-judge-target="digital_twin"]',
     },
     {
+      step: 7,
+      title: "Forecasting Model",
+      tag: "ML Engine",
+      headline: stats.modelCode
+        ? `${stats.modelCode}: ${stats.algorithmName ?? ""} (RMSE ${stats.testRmse?.toFixed(2) ?? "—"})`
+        : "5× Asset-Grouped ML Benchmarking",
+      quickCue: "Compare Naive, Linear, Random Forest & Gradient Boosting.",
+      detailCue: "Strict validation-only model selection prevents test leakage; independent test splits remain untouched.",
+      targetView: "predictions",
+      highlightSelector: "main",
+    },
+    {
       step: 8,
-      title: "Seven-Agent Review",
-      tag: "7 Agents",
-      headline: stats.workflowCode
-        ? `${stats.workflowCode} (${stats.agentCount ?? 7}/7 deterministic_local)`
-        : "Radial Hub-and-Spoke Deterministic Reconciliation",
-      cue: "Seven read-only agents reconcile evidence with zero paid APIs and a mandatory human approval gate.",
-      targetView: "agents",
+      title: "Uncertainty & Limits",
+      tag: "Robustness",
+      headline: "90% Conformal Intervals & Sensitivity Lab",
+      quickCue: "Check Model Card & Robustness Lab (0–30% missingness).",
+      detailCue: "Live backend sweeps measure missing observations, noise, outliers, duplicates, and chronological temporal holdout performance.",
+      targetView: "predictions",
       highlightSelector: "main",
     },
     {
       step: 9,
-      title: "Evidence Explorer",
-      tag: "Lineage",
-      headline: "Trace Every Finding & Replay Progression Cycles",
-      cue: "Inspect batch-to-report evidence lineage, filter the 10-item PS 07 traceability matrix, or run Research Replay.",
+      title: "AI Agent Findings",
+      tag: "7 Agents",
+      headline: stats.workflowCode
+        ? `${stats.workflowCode} (${stats.agentCount ?? 7}/7 deterministic_local)`
+        : "Seven-Agent Deterministic Evidence Review",
+      quickCue: "Click each radial node to inspect DB evidence refs.",
+      detailCue: "Zero paid APIs and zero hallucination risk — deterministic rules reconcile cross-module tensions for human review.",
+      targetView: "agents",
+      highlightSelector: "main",
+    },
+    {
+      step: 10,
+      title: "What-If Scenarios",
+      tag: "Simulator",
+      headline: "Hypothetical Maintenance Decision Simulator",
+      quickCue: "Adjust traffic proxy, damping & threshold sliders.",
+      detailCue: "Research-only scenario exploration comparing hypothetical threshold-crossing horizons and a prioritized review queue.",
+      targetView: "simulator",
+      highlightSelector: '[data-judge-target="simulator"]',
+    },
+    {
+      step: 11,
+      title: "Human Review",
+      tag: "Traceability",
+      headline: "Evidence Explorer & PS 07 Traceability",
+      quickCue: "Trace batch lineage, filter 10 PS 07 items, or Replay.",
+      detailCue: "Human acknowledgment is mandatory before any finding enters a report package. Demo reviews are not engineering certification.",
       targetView: "evidence",
       highlightSelector: '[data-judge-target="evidence_explorer"]',
     },
     {
-      step: 10,
-      title: "Downloadable Report",
+      step: 12,
+      title: "Evidence Report",
       tag: "PDF Export",
-      headline: "Unicode Vector-Charted Research PDF Reports",
-      cue: "Filtered strictly by batch_id so exported PDFs match the selected dataset, model, and completed workflow.",
+      headline: "Watermarked Unicode Vector-Charted PDF",
+      quickCue: "Download PDF/CSV/JSON matching the selected batch.",
+      detailCue: "Explicit batch_id filtering guarantees reports match the active dataset, model ID, and completed agent workflow.",
       targetView: "reports",
-      highlightSelector: "main",
-    },
-    {
-      step: 11,
-      title: "Innovation & Roadmap",
-      tag: "Roadmap",
-      headline: "Ready for Authorized Railway Data & Expert Validation",
-      cue: "Honest research prototype: synthetic data only, Zero Trust RBAC/ABAC, hash-chained audit logs, no RDSO claim.",
-      targetView: "help_demo",
       highlightSelector: "main",
     },
   ];
@@ -169,6 +191,7 @@ export function JudgeDemoMode({
   activeBatchCode,
 }: JudgeDemoModeProps) {
   const [minimized, setMinimized] = useState(false);
+  const [pacing, setPacing] = useState<"3min" | "7min">("3min");
   const [stats, setStats] = useState<ScopedStats>({
     batchCode: activeBatchCode,
     batchSeed: null,
@@ -184,7 +207,6 @@ export function JudgeDemoMode({
     agentCount: null,
   });
 
-  // Fetch metrics strictly scoped to the selected dataset batch
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -225,9 +247,7 @@ export function JudgeDemoMode({
           agentCount: bw[0]?.steps.length ?? null,
         });
       })
-      .catch(() => {
-        // Keep last valid stats cleanly without throwing
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -270,12 +290,12 @@ export function JudgeDemoMode({
       role="region"
       aria-label="Interactive Judge Walkthrough"
       data-testid="judge-walkthrough-dock"
-      className="rg-glass-strong fixed bottom-4 right-4 z-50 w-[min(470px,calc(100vw-2rem))] rounded-3xl border border-rg-primary/50 p-4 shadow-2xl"
+      className="rg-glass-strong fixed bottom-4 right-4 z-50 w-[min(480px,calc(100vw-2rem))] rounded-3xl border border-rg-primary/50 p-4 shadow-2xl"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <StatusBadge tone="blue" className="!px-2 !py-0.5 !text-[10px]">
-            LIVE JUDGE MODE
+            JUDGE DEMO
           </StatusBadge>
           <StatusBadge tone="lavender" className="!px-2 !py-0.5 !text-[10px]">
             {s.tag}
@@ -285,6 +305,13 @@ export function JudgeDemoMode({
           </span>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setPacing((p) => (p === "3min" ? "7min" : "3min"))}
+            className="rounded-lg border border-rg-lavender bg-rg-lavender-soft/70 px-2 py-0.5 text-[10px] font-bold text-rg-lavender-accent"
+          >
+            {pacing === "3min" ? "3-Min" : "7-Min"}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -346,7 +373,9 @@ export function JudgeDemoMode({
               )}
             </div>
             <h2 className="mt-0.5 text-sm font-extrabold text-rg-ink">{s.headline}</h2>
-            <p className="mt-1 text-xs leading-snug text-rg-muted">{s.cue}</p>
+            <p className="mt-1 text-xs leading-snug text-rg-muted">
+              {pacing === "3min" ? s.quickCue : s.detailCue}
+            </p>
           </div>
 
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
