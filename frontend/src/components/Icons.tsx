@@ -96,3 +96,12 @@ export function RailAssetIcon({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+export function UploadIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V16" />
+    </svg>
+  );
+}

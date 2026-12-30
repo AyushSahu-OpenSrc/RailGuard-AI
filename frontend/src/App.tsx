@@ -7,6 +7,7 @@ import { AdminAuditView } from "./components/AdminAuditView";
 import { AssetRegistryView } from "./components/AssetRegistryView";
 import { AuthViews } from "./components/AuthViews";
 import { DatasetsView } from "./components/DatasetsView";
+import { HistoricalImportView } from "./components/HistoricalImportView";
 import {
   AuditIcon,
   DatabaseIcon,
@@ -17,6 +18,7 @@ import {
   MenuIcon,
   RailAssetIcon,
   ShieldIcon,
+  UploadIcon,
   UsersIcon,
 } from "./components/Icons";
 import { InspectionHistoryView } from "./components/InspectionHistoryView";
@@ -34,6 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "overview", label: "Security Overview" },
   { id: "hierarchy", label: "Track Hierarchy", requiredPermission: "assets:read" },
   { id: "assets", label: "Asset Registry", requiredPermission: "assets:read" },
+  { id: "imports", label: "Import & Validation", requiredPermission: "analysis:read" },
   { id: "datasets", label: "Datasets & Provenance", requiredPermission: "analysis:read" },
   { id: "history", label: "Inspection History", requiredPermission: "analysis:read" },
   { id: "account", label: "Account & MFA" },
@@ -45,6 +48,7 @@ const VIEW_TITLES: Record<AppView, string> = {
   overview: "Zero Trust Security Overview",
   hierarchy: "Authorized Virtual Track Hierarchy",
   assets: "Rail & Weld Asset Registry",
+  imports: "Historical Import & Validation Pipeline",
   datasets: "Dataset Management & Provenance",
   history: "Synthetic USFD Inspection History",
   account: "Account, MFA & Active Sessions",
@@ -56,6 +60,7 @@ function renderNavIcon(id: AppView) {
   if (id === "overview") return <ShieldIcon className="h-4 w-4" />;
   if (id === "hierarchy") return <HierarchyIcon className="h-4 w-4" />;
   if (id === "assets") return <RailAssetIcon className="h-4 w-4" />;
+  if (id === "imports") return <UploadIcon className="h-4 w-4" />;
   if (id === "datasets") return <DatabaseIcon className="h-4 w-4" />;
   if (id === "history") return <HistoryIcon className="h-4 w-4" />;
   if (id === "account") return <LockIcon className="h-4 w-4" />;
@@ -129,7 +134,7 @@ export function App() {
         </span>
       </div>
       <span className="font-medium text-rg-muted">
-        Phase 05 · Location & Asset Registry {meta ? `· v${meta.version}` : ""}
+        Phase 06 · Historical Import Pipeline {meta ? `· v${meta.version}` : ""}
       </span>
     </div>
   );
@@ -277,6 +282,15 @@ export function App() {
             )}
             {activeView === "assets" && user.permissions.includes("assets:read") && (
               <AssetRegistryView user={user} initialLocationId={selectedLocationId} />
+            )}
+            {activeView === "imports" && user.permissions.includes("analysis:read") && (
+              <HistoricalImportView
+                user={user}
+                onBatchCommitted={(batchId) => {
+                  setSelectedBatchId(batchId);
+                  setActiveView("history");
+                }}
+              />
             )}
             {activeView === "datasets" && user.permissions.includes("analysis:read") && (
               <DatasetsView

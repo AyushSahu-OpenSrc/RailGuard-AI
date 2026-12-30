@@ -8,6 +8,9 @@ import type {
   AuthSessionResponse,
   DatasetBatch,
   DefectObservation,
+  HistoricalComparisonGroup,
+  ImportJobDetail,
+  ImportJobSummary,
   InspectionRun,
   LocationTreeNode,
   MfaConfirmResponse,
@@ -467,4 +470,125 @@ export async function addAssetMaintenance(
     `/api/v1/assets/${encodeURIComponent(assetId)}/maintenance`,
     { method: "POST", body: JSON.stringify(payload) },
   );
+}
+
+export async function uploadImportPreview(
+  file: File,
+  divisionScope: string,
+): Promise<ImportJobDetail> {
+  const form = new FormData();
+  form.append("file", file);
+  const csrf = getCsrfToken();
+  const headers = new Headers();
+  if (csrf) headers.set("X-CSRF-Token", csrf);
+
+  const response = await fetch(
+    `${API_BASE}/api/v1/imports/preview?division_scope=${encodeURIComponent(divisionScope)}`,
+    {
+      method: "POST",
+      body: form,
+      headers,
+      credentials: "include",
+    },
+  );
+  if (!response.ok) {
+    let msg = `Upload failed (HTTP ${response.status}).`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body.detail) msg = body.detail;
+    } catch {
+      // keep default message
+    }
+    throw new ApiError(msg, response.status);
+  }
+  return (await response.json()) as ImportJobDetail;
+}
+
+export async function revalidateImportJob(
+  jobId: string,
+  fieldMapping: Record<string, string>,
+): Promise<ImportJobDetail> {
+  return apiRequest<ImportJobDetail>(`/api/v1/imports/${encodeURIComponent(jobId)}/validate`, {
+    method: "POST",
+    body: JSON.stringify({ field_mapping: fieldMapping }),
+  });
+}
+
+export async function commitImportJob(
+  jobId: string,
+  batchName: string,
+  allowWarnings = true,
+): Promise<DatasetBatch> {
+  return apiRequest<DatasetBatch>(`/api/v1/imports/${encodeURIComponent(jobId)}/commit`, {
+    method: "POST",
+    body: JSON.stringify({ batch_name: batchName, allow_warnings: allowWarnings }),
+  });
+}
+
+export async function submitManualObservation(payload: {
+  obs_code: string;
+  division_scope: string;
+  run_code: string;
+  run_sequence: number;
+  run_date: string;
+  specimen_code: string | null;
+  chainage_index: number;
+  zone_label: string;
+  defect_family: string;
+  severity_label: string;
+  size_index: number | null;
+  amplitude_index: number | null;
+  unit_system: string;
+  batch_name: string;
+}): Promise<DatasetBatch> {
+  return apiRequest<DatasetBatch>("/api/v1/imports/manual-entry", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchImportJobs(): Promise<ImportJobSummary[]> {
+  return apiRequest<ImportJobSummary[]>("/api/v1/imports/jobs");
+}
+
+export async function fetchImportJobDetail(jobId: string): Promise<ImportJobDetail> {
+  return apiRequest<ImportJobDetail>(`/api/v1/imports/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export async function fetchHistoricalSummary(): Promise<HistoricalComparisonGroup[]> {
+  return apiRequest<HistoricalComparisonGroup[]>("/api/v1/imports/historical-summary");
+}
+
+export async function downloadSampleImportCsv(): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/v1/imports/sample-csv`, {
+    method: "GET",
+    credentials: "include",
+  });
+  if (!response.ok) throw new ApiError("Could not download sample CSV.", response.status);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "railguard_sample_synthetic.csv";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function downloadImportErrorCsv(jobId: string, jobCode: string): Promise<void> {
+  const response = await fetch(
+    `${API_BASE}/api/v1/imports/jobs/${encodeURIComponent(jobId)}/error-report`,
+    { method: "GET", credentials: "include" },
+  );
+  if (!response.ok) throw new ApiError("Could not download validation report.", response.status);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${jobCode}_validation_report.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }

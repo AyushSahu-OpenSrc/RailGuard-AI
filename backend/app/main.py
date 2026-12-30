@@ -15,6 +15,7 @@ from app.api.assets import router as assets_router
 from app.api.auth import router as auth_router
 from app.api.datasets import router as datasets_router
 from app.api.health import router as health_router
+from app.api.imports import router as imports_router
 from app.api.security_admin import router as security_admin_router
 from app.core.config import Settings, get_settings
 from app.core.db import build_engine, build_session_factory, get_db, init_database
@@ -173,6 +174,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(security_admin_router)
     app.include_router(datasets_router)
     app.include_router(assets_router)
+    app.include_router(imports_router)
     return app
 
 

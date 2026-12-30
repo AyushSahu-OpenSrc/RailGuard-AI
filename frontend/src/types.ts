@@ -95,11 +95,77 @@ export type AppView =
   | "overview"
   | "hierarchy"
   | "assets"
+  | "imports"
   | "datasets"
   | "history"
   | "account"
   | "admin_users"
   | "admin_audit";
+
+export interface ImportRowError {
+  id: number;
+  row_number: number;
+  severity: "ERROR" | "WARNING";
+  error_code: string;
+  field_name: string;
+  message: string;
+  raw_excerpt: string;
+}
+
+export interface ImportJobSummary {
+  id: string;
+  job_code: string;
+  dataset_batch_id: string | null;
+  filename: string;
+  file_format: string;
+  file_size_bytes: number;
+  file_sha256: string;
+  status: string;
+  division_scope: string;
+  data_source_type: string;
+  total_rows: number;
+  valid_rows: number;
+  error_rows: number;
+  warning_rows: number;
+  duplicate_rows: number;
+  missing_rows: number;
+  created_at: string;
+  committed_at: string | null;
+}
+
+export interface ImportJobDetail extends ImportJobSummary {
+  source_columns_json: string[];
+  field_mapping_json: Record<string, string>;
+  sample_rows: Record<string, unknown>[];
+  validation_report_json: Record<string, unknown>;
+  canonical_fields: string[];
+  errors: ImportRowError[];
+}
+
+export interface HistoricalComparisonGroup {
+  tracking_key: string;
+  specimen_code: string | null;
+  division_scope: string;
+  observation_count: number;
+  run_sequences: number[];
+  missing_value_count: number;
+  duplicate_count: number;
+  timestamp_inversions: number;
+  readiness_status:
+    | "READY_FOR_PHASE_07"
+    | "NEEDS_QA_REVIEW"
+    | "MISSING_GAPS"
+    | "TIMESTAMP_INVERSION"
+    | "UNLINKED_ASSET";
+  data_source_type: string;
+  observations_preview: {
+    obs_code: string;
+    run_sequence: number | null;
+    size_index: number | null;
+    amplitude_index: number | null;
+    severity_label: string;
+  }[];
+}
 
 export interface TrackLocation {
   id: string;

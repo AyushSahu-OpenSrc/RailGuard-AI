@@ -66,6 +66,8 @@ def test_alembic_upgrade_downgrade_cycle(tmp_path: Path) -> None:
         "track_locations",
         "rail_weld_assets",
         "asset_maintenance_events",
+        "import_jobs",
+        "import_row_errors",
     }
     assert expected_tables.issubset(tables_head)
 

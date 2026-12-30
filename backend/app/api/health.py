@@ -72,7 +72,7 @@ def platform_meta(settings: SettingsDep) -> MetaResponse:
     return MetaResponse(
         app_name=settings.app_name,
         version=settings.app_version,
-        phase="phase-05-asset-registry",
+        phase="phase-06-historical-usfd-import",
         problem_statement="PS 07 - Defect Growth Propagation Analysis in Rails and Welds",
         data_source_mode=settings.data_source_mode,
         advisory_only=settings.advisory_only,

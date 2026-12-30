@@ -38,6 +38,7 @@ const ADMIN_FIXTURE = {
     "meta:read",
     "scope:check",
     "analysis:read",
+    "datasets:generate",
     "assets:read",
     "assets:write",
     "review:write",
@@ -138,6 +139,7 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     // Admin sees admin & dataset navigation items
     expect(screen.getByRole("button", { name: /track hierarchy/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /asset registry/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /import & validation/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /datasets & provenance/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /inspection history/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /access management/i })).toBeInTheDocument();
@@ -171,6 +173,7 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     });
     expect(screen.queryByRole("button", { name: /track hierarchy/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /asset registry/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /import & validation/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /datasets & provenance/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /inspection history/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /access management/i })).not.toBeInTheDocument();
