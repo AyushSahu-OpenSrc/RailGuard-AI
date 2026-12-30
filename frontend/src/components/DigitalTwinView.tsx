@@ -43,9 +43,13 @@ export function DigitalTwinView({
   const [stepIdx, setStepIdx] = useState(0);
   const [scenario, setScenario] = useState<ScenarioMode>("observed");
   const [viewMode, setViewMode] = useState<"3d" | "2d">(() => (isWebGlSupported() ? "3d" : "2d"));
+  const [transparentMode, setTransparentMode] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mountRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const resetViewRef = useRef<(() => void) | null>(null);
+  const crossSectionRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     fetchDatasets()
@@ -99,6 +103,15 @@ export function DigitalTwinView({
   const flawZone = activePoint?.zone_label ?? "HEAD";
   const isWeld = specimen?.specimen_type.includes("WELD") ?? false;
 
+  // Automated play/pause historical progression
+  useEffect(() => {
+    if (!isPlaying || !specimen || specimen.timeline.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setStepIdx((prev) => (prev + 1) % specimen.timeline.length);
+    }, 950);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, specimen]);
+
   // Interactive Three.js 3D Studio Scene (Light #F5F8FF canvas)
   useEffect(() => {
     if (viewMode !== "3d" || !mountRef.current || !specimen) return;
@@ -129,6 +142,11 @@ export function DigitalTwinView({
     controls.maxDistance = 10;
     resetViewRef.current = () => {
       camera.position.set(3.8, 2.2, 4.4);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    };
+    crossSectionRef.current = () => {
+      camera.position.set(5.2, 0.25, 0.01);
       controls.target.set(0, 0, 0);
       controls.update();
     };
@@ -165,12 +183,12 @@ export function DigitalTwinView({
     const railGeom = new THREE.ExtrudeGeometry(shape, { depth: 4.2, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 });
     railGeom.center();
     const railMat = new THREE.MeshStandardMaterial({
-      color: 0x94a3b8,
-      metalness: 0.4,
-      roughness: 0.3,
-      transparent: true,
-      opacity: 0.38,
-      depthWrite: false,
+      color: transparentMode ? 0x94a3b8 : 0x64748b,
+      metalness: transparentMode ? 0.4 : 0.65,
+      roughness: transparentMode ? 0.3 : 0.28,
+      transparent: transparentMode,
+      opacity: transparentMode ? 0.38 : 0.92,
+      depthWrite: !transparentMode,
     });
     const railMesh = new THREE.Mesh(railGeom, railMat);
     railMesh.rotation.y = Math.PI / 2;
@@ -237,10 +255,11 @@ export function DigitalTwinView({
     return () => {
       cancelAnimationFrame(rafId);
       resetViewRef.current = null;
+      crossSectionRef.current = null;
       controls.dispose();
       renderer.dispose();
     };
-  }, [viewMode, specimen, displayedSize, flawZone, isWeld, scenario]);
+  }, [viewMode, specimen, displayedSize, flawZone, isWeld, scenario, transparentMode]);
 
   return (
     <div className="space-y-5">
@@ -258,13 +277,42 @@ export function DigitalTwinView({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {viewMode === "3d" && (
-              <button
-                type="button"
-                onClick={() => resetViewRef.current?.()}
-                className="rg-btn-secondary !py-1.5 !px-3 !text-xs"
-              >
-                Reset View
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setTransparentMode((t) => !t)}
+                  className="rg-btn-secondary !px-3 !py-1.5 !text-xs"
+                >
+                  {transparentMode ? "X-Ray View" : "Solid Steel"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => crossSectionRef.current?.()}
+                  className="rg-btn-secondary !px-3 !py-1.5 !text-xs"
+                >
+                  Cross-Section
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resetViewRef.current?.()}
+                  className="rg-btn-secondary !px-3 !py-1.5 !text-xs"
+                >
+                  Reset View
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!document.fullscreenElement) {
+                      void stageRef.current?.requestFullscreen?.().catch(() => null);
+                    } else {
+                      void document.exitFullscreen?.().catch(() => null);
+                    }
+                  }}
+                  className="rg-btn-secondary !px-3 !py-1.5 !text-xs"
+                >
+                  Fullscreen
+                </button>
+              </>
             )}
             <div className="inline-flex rounded-xl border border-slate-200 bg-white/90 p-0.5 text-xs font-semibold">
               <button
@@ -343,6 +391,7 @@ export function DigitalTwinView({
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <GlassCard className="lg:col-span-2">
+            <div ref={stageRef}>
             {viewMode === "3d" ? (
               <div
                 key="twin-3d-wrap"
@@ -382,8 +431,17 @@ export function DigitalTwinView({
 
             {specimen.timeline.length > 0 && (
               <div className="mt-4">
-                <div className="flex items-center justify-between text-xs font-semibold text-rg-ink">
-                  <span>Progression Timeline: {activePoint?.run_code ?? "—"}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-rg-ink">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsPlaying((p) => !p)}
+                      className="rounded-lg border border-rg-blue bg-rg-blue-soft/80 px-2.5 py-1 text-[11px] font-bold text-blue-900 hover:bg-rg-blue"
+                    >
+                      {isPlaying ? "Pause" : "Play"}
+                    </button>
+                    <span>Progression Timeline: {activePoint?.run_code ?? "—"}</span>
+                  </div>
                   <span className="font-mono text-rg-primary">
                     Dimensionless Size Index: {displayedSize.toFixed(2)}
                   </span>
@@ -394,11 +452,15 @@ export function DigitalTwinView({
                   min={0}
                   max={Math.max(0, specimen.timeline.length - 1)}
                   value={Math.min(stepIdx, Math.max(0, specimen.timeline.length - 1))}
-                  onChange={(e) => setStepIdx(Number(e.target.value))}
+                  onChange={(e) => {
+                    setIsPlaying(false);
+                    setStepIdx(Number(e.target.value));
+                  }}
                   className="mt-2 w-full accent-blue-600"
                 />
               </div>
             )}
+            </div>
           </GlassCard>
 
           <div className="space-y-4">

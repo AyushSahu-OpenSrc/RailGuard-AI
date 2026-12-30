@@ -117,7 +117,9 @@ export function SecurityOverview({
               <StatusBadge tone="blue">PS 07 · RESEARCH PROTOTYPE</StatusBadge>
               <StatusBadge tone="mint">ZERO TRUST ENABLED</StatusBadge>
               {canAnalyze && readiness && (
-                <StatusBadge tone="lavender">{readyCount}/8 Pipeline Stages Ready</StatusBadge>
+                <StatusBadge tone="lavender">
+                  {readyCount}/{Object.keys(readiness).length} Pipeline Stages Ready
+                </StatusBadge>
               )}
             </div>
             <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-rg-ink sm:text-3xl">
@@ -226,11 +228,11 @@ export function SecurityOverview({
         />
       )}
 
-      {/* 8-Step Interactive Evaluator Workflow Pipeline */}
+      {/* 10-Step Interactive Evaluator Workflow Pipeline */}
       {canAnalyze && onNavigate && (
         <section>
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-rg-ink">End-to-End Research Workflow</h2>
+            <h2 className="text-sm font-bold text-rg-ink">10-Step Research Workflow</h2>
             <button
               type="button"
               onClick={() => onNavigate("help_demo")}
@@ -239,7 +241,7 @@ export function SecurityOverview({
               Open Full Demo Guide →
             </button>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             {GUIDED_WORKFLOW_STEPS.map((step) => {
               const ready = readiness?.[step.key] ?? false;
               return (

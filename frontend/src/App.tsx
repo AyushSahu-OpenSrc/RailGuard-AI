@@ -8,6 +8,7 @@ import { AssetRegistryView } from "./components/AssetRegistryView";
 import { AuthViews } from "./components/AuthViews";
 import { DatasetsView } from "./components/DatasetsView";
 import { HistoricalImportView } from "./components/HistoricalImportView";
+import { LandingPage } from "./components/LandingPage";
 import {
   AuditIcon,
   BellIcon,
@@ -200,6 +201,8 @@ export function App() {
   const [meta, setMeta] = useState<ApiMeta | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [initializing, setInitializing] = useState(true);
+  const [authScreenOpen, setAuthScreenOpen] = useState(false);
+  const [autoStartDemoAfterLogin, setAutoStartDemoAfterLogin] = useState(false);
   const [activeView, setActiveView] = useState<AppView>("overview");
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
@@ -363,15 +366,49 @@ export function App() {
   }
 
   if (!user) {
+    if (!authScreenOpen) {
+      return (
+        <LandingPage
+          apiOnline={meta !== null}
+          onOpenLogin={() => {
+            setAutoStartDemoAfterLogin(false);
+            setAuthScreenOpen(true);
+          }}
+          onStartDemoLogin={() => {
+            setAutoStartDemoAfterLogin(true);
+            setAuthScreenOpen(true);
+          }}
+        />
+      );
+    }
     return (
       <div className="min-h-screen px-4 py-6 sm:px-8">
-        <div className="mx-auto flex max-w-5xl flex-col gap-6">
+        <div className="mx-auto flex max-w-5xl flex-col gap-5">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setAuthScreenOpen(false)}
+              className="rg-btn-secondary !px-3 !py-1.5 !text-xs"
+            >
+              ← Back to Landing Page
+            </button>
+          </div>
           {topBanners}
+          {autoStartDemoAfterLogin && (
+            <div className="rounded-2xl border border-rg-blue bg-rg-blue-soft/75 px-4 py-2.5 text-xs font-semibold text-blue-900">
+              Sign in below to launch the 10-step Guided Demo automatically with reproducible
+              synthetic fixtures.
+            </div>
+          )}
           <AuthViews
             apiOnline={meta !== null}
             onAuthenticated={(signedInUser) => {
               setUser(signedInUser);
               setActiveView("overview");
+              if (autoStartDemoAfterLogin && signedInUser.permissions.includes("analysis:read")) {
+                setAutoStartDemoAfterLogin(false);
+                setGuidedStepIdx(0);
+              }
             }}
           />
         </div>
@@ -693,70 +730,105 @@ export function App() {
             <div
               role="region"
               aria-label="Guided demo tour"
-              className="rg-glass-strong flex flex-wrap items-center justify-between gap-3 rounded-2xl border-rg-blue px-4 py-3"
+              className="rg-glass-strong rounded-2xl border-rg-blue px-4 py-3"
             >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rg-primary text-xs font-bold text-white">
-                  {GUIDED_WORKFLOW_STEPS[guidedStepIdx]!.num}
-                </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-rg-primary">
-                      Guided Demo · Step {guidedStepIdx + 1} / {GUIDED_WORKFLOW_STEPS.length}
-                    </span>
-                    <span className="text-xs font-bold text-rg-ink">
-                      {GUIDED_WORKFLOW_STEPS[guidedStepIdx]!.title}
-                    </span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rg-primary text-xs font-bold text-white">
+                    {GUIDED_WORKFLOW_STEPS[guidedStepIdx]!.num}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-rg-primary">
+                        Guided Demo · Step {guidedStepIdx + 1} / {GUIDED_WORKFLOW_STEPS.length}
+                      </span>
+                      <span className="text-xs font-bold text-rg-ink">
+                        {GUIDED_WORKFLOW_STEPS[guidedStepIdx]!.title}
+                      </span>
+                    </div>
+                    <p className="truncate text-[11px] text-rg-muted">
+                      {GUIDED_WORKFLOW_STEPS[guidedStepIdx]!.cue}
+                    </p>
                   </div>
-                  <p className="truncate text-[11px] text-rg-muted">
-                    {GUIDED_WORKFLOW_STEPS[guidedStepIdx]!.cue}
-                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={guidedStepIdx === 0}
+                    onClick={() => {
+                      const prev = Math.max(0, guidedStepIdx - 1);
+                      setGuidedStepIdx(prev);
+                      setActiveView(GUIDED_WORKFLOW_STEPS[prev]!.view);
+                    }}
+                    className="rg-btn-secondary !px-2.5 !py-1.5 !text-xs"
+                  >
+                    ← Back
+                  </button>
+                  {guidedStepIdx < GUIDED_WORKFLOW_STEPS.length - 1 ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = guidedStepIdx + 1;
+                          setGuidedStepIdx(next);
+                          setActiveView(GUIDED_WORKFLOW_STEPS[next]!.view);
+                        }}
+                        className="rg-btn-secondary !px-2.5 !py-1.5 !text-xs"
+                      >
+                        Skip
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = guidedStepIdx + 1;
+                          setGuidedStepIdx(next);
+                          setActiveView(GUIDED_WORKFLOW_STEPS[next]!.view);
+                        }}
+                        className="rg-btn-primary !px-3 !py-1.5 !text-xs"
+                      >
+                        Next Step →
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGuidedStepIdx(0);
+                          setActiveView(GUIDED_WORKFLOW_STEPS[0]!.view);
+                        }}
+                        className="rg-btn-secondary !px-2.5 !py-1.5 !text-xs"
+                      >
+                        Restart
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGuidedStepIdx(null);
+                          setActiveView("overview");
+                        }}
+                        className="rg-btn-primary !px-3 !py-1.5 !text-xs"
+                      >
+                        Finish Tour
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setGuidedStepIdx(null)}
+                    className="rounded-lg px-2 py-1 text-xs font-semibold text-rg-muted hover:bg-slate-100 hover:text-rg-ink"
+                  >
+                    Exit
+                  </button>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={guidedStepIdx === 0}
-                  onClick={() => {
-                    const prev = Math.max(0, guidedStepIdx - 1);
-                    setGuidedStepIdx(prev);
-                    setActiveView(GUIDED_WORKFLOW_STEPS[prev]!.view);
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-rg-blue-soft">
+                <div
+                  className="h-full rounded-full bg-rg-primary transition-all duration-300"
+                  style={{
+                    width: `${((guidedStepIdx + 1) / GUIDED_WORKFLOW_STEPS.length) * 100}%`,
                   }}
-                  className="rg-btn-secondary !px-3 !py-1.5 !text-xs"
-                >
-                  ← Back
-                </button>
-                {guidedStepIdx < GUIDED_WORKFLOW_STEPS.length - 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = guidedStepIdx + 1;
-                      setGuidedStepIdx(next);
-                      setActiveView(GUIDED_WORKFLOW_STEPS[next]!.view);
-                    }}
-                    className="rg-btn-primary !px-3 !py-1.5 !text-xs"
-                  >
-                    Next Step →
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGuidedStepIdx(null);
-                      setActiveView("overview");
-                    }}
-                    className="rg-btn-primary !px-3 !py-1.5 !text-xs"
-                  >
-                    Finish Tour
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setGuidedStepIdx(null)}
-                  className="rounded-lg px-2 py-1 text-xs font-semibold text-rg-muted hover:bg-slate-100 hover:text-rg-ink"
-                >
-                  Exit
-                </button>
+                />
               </div>
             </div>
           )}

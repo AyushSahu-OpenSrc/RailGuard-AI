@@ -152,7 +152,7 @@ export function AgentsView({ user }: AgentsViewProps) {
             onClick={() => void handleRun()}
             className="rg-btn-primary"
           >
-            {busy ? "Orchestrating…" : "Run 7-Agent Workflow"}
+            {busy ? "Orchestrating…" : "Run All 7 Agents"}
           </button>
         </div>
 
@@ -167,7 +167,7 @@ export function AgentsView({ user }: AgentsViewProps) {
         />
       ) : (
         <>
-          {/* Graphical 7-Agent Workflow Diagram */}
+          {/* Graphical Central Coordinator + 7-Agent Workflow Diagram */}
           <GlassCard>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-rg-ink">
@@ -177,7 +177,17 @@ export function AgentsView({ user }: AgentsViewProps) {
                 Click any agent node to inspect its findings &amp; evidence references
               </span>
             </div>
-            <div className="mt-4 overflow-x-auto pb-1">
+            <div className="mt-3 flex justify-center">
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-rg-primary/40 bg-gradient-to-r from-rg-blue-soft/90 via-white to-rg-lavender-soft/90 px-4 py-2 text-xs font-bold text-rg-ink shadow-sm">
+                <span className="h-2 w-2 rounded-full bg-rg-primary" />
+                Central AI Research Coordinator
+                <StatusBadge tone="lavender" className="!px-2 !py-0 !text-[10px]">
+                  deterministic_local
+                </StatusBadge>
+              </div>
+            </div>
+            <div className="mx-auto my-1 h-4 w-px bg-rg-blue" aria-hidden="true" />
+            <div className="overflow-x-auto pb-1">
               <div className="flex min-w-[780px] items-center justify-between gap-1.5">
                 {active.steps.map((s, idx) => {
                   const isFocused = selectedStep === s.step_order;

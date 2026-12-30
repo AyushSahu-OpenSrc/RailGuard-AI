@@ -77,6 +77,12 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     render(<App />);
 
     await waitFor(() => {
+      expect(screen.getByRole("button", { name: /open workspace login/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Intelligent Defect Growth Propagation Analysis/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /open workspace login/i }));
+
+    await waitFor(() => {
       expect(screen.getByRole("button", { name: /sign in securely/i })).toBeInTheDocument();
     });
     expect(screen.getByText("SYNTHETIC RESEARCH DATA")).toBeInTheDocument();
@@ -114,6 +120,8 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     });
 
     render(<App />);
+    await waitFor(() => screen.getByRole("button", { name: /open workspace login/i }));
+    fireEvent.click(screen.getByRole("button", { name: /open workspace login/i }));
     await waitFor(() => screen.getByLabelText(/email address/i));
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
@@ -203,6 +211,8 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     });
 
     render(<App />);
+    await waitFor(() => screen.getByRole("button", { name: /open workspace login/i }));
+    fireEvent.click(screen.getByRole("button", { name: /open workspace login/i }));
     await waitFor(() => screen.getByRole("tab", { name: /create account/i }));
     fireEvent.click(screen.getByRole("tab", { name: /create account/i }));
 
