@@ -1,0 +1,64 @@
+{
+  "executed_at": "2026-12-30T17:13:27.598Z",
+  "navPerf": {
+    "ttfbMs": 63,
+    "domContentLoadedMs": 631,
+    "loadEventMs": 634
+  },
+  "heapMb": 45.88,
+  "checks": {
+    "judgeModeWorks": true,
+    "modelCardWorks": true,
+    "twinComparisonReadoutWorks": true,
+    "exactlySevenAgentsNonSkipped": true,
+    "mlBatchSwitchClearsStale": true,
+    "agentsBatchSwitchClearsStale": true,
+    "guidedDemoAll10Steps": true,
+    "downloadPdfOk": true
+  },
+  "vps": [
+    {
+      "label": "1920",
+      "overflow": false,
+      "scrollWidth": 1920,
+      "innerWidth": 1920,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "1440",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "1366",
+      "overflow": false,
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "768",
+      "overflow": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "390",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    }
+  ],
+  "errors": [],
+  "failedRequests": [],
+  "overflowIssues": []
+}

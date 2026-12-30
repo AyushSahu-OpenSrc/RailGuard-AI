@@ -468,6 +468,45 @@ export function DigitalTwinView({
                   }}
                   className="mt-2 w-full accent-blue-600"
                 />
+                {specimen.timeline.length >= 2 && (() => {
+                  const basePt = specimen.timeline[0]!;
+                  const currPt = activePoint ?? specimen.timeline[specimen.timeline.length - 1]!;
+                  const delta = currPt.size_index - basePt.size_index;
+                  const pct = basePt.size_index > 0 ? (delta / basePt.size_index) * 100 : 0;
+                  return (
+                    <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                      <div className="rounded-xl border border-slate-200/80 bg-white/85 px-3 py-2 text-xs">
+                        <p className="text-[10px] font-bold uppercase text-rg-muted">
+                          Baseline ({basePt.run_code})
+                        </p>
+                        <p className="mt-0.5 font-mono text-sm font-bold text-rg-ink">
+                          {basePt.size_index.toFixed(2)} idx
+                        </p>
+                        <p className="text-[10px] text-rg-muted">{basePt.zone_label} · {basePt.severity_label}</p>
+                      </div>
+                      <div className="rounded-xl border border-rg-blue bg-rg-blue-soft/60 px-3 py-2 text-xs">
+                        <p className="text-[10px] font-bold uppercase text-blue-900">
+                          Selected ({currPt.run_code})
+                        </p>
+                        <p className="mt-0.5 font-mono text-sm font-bold text-rg-primary">
+                          {currPt.size_index.toFixed(2)} idx
+                        </p>
+                        <p className="text-[10px] text-blue-900/80">{currPt.zone_label} · {currPt.severity_label}</p>
+                      </div>
+                      <div className="rounded-xl border border-rg-lavender bg-rg-lavender-soft/65 px-3 py-2 text-xs">
+                        <p className="text-[10px] font-bold uppercase text-rg-lavender-accent">
+                          Cumulative Change
+                        </p>
+                        <p className="mt-0.5 font-mono text-sm font-bold text-rg-ink">
+                          {delta >= 0 ? "+" : ""}{delta.toFixed(2)} idx
+                        </p>
+                        <p className="text-[10px] text-rg-muted">
+                          {pct >= 0 ? "+" : ""}{pct.toFixed(1)}% vs baseline (dim.)
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
             </div>

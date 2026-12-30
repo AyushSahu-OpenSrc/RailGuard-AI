@@ -22,7 +22,7 @@ import type { DatasetBatch, ModelVersionItem } from "../types";
 import { ChartIcon, TableIcon } from "./Icons";
 import { AlertBanner, EmptyState, GlassCard, KpiTile, StatusBadge, TabBar } from "./ui";
 
-type PredTab = "compare" | "forecasts" | "explain";
+type PredTab = "compare" | "forecasts" | "explain" | "card";
 
 interface PredictionsViewProps {
   initialBatchId?: string | null;
@@ -302,6 +302,7 @@ export function PredictionsView({
               { id: "compare", label: "Model Comparison" },
               { id: "forecasts", label: `Track Forecasts (${active.metrics_json.forecasts_preview.length})` },
               { id: "explain", label: "Feature Explainability" },
+              { id: "card", label: "Model Card" },
             ]}
           />
 
@@ -494,6 +495,50 @@ export function PredictionsView({
                     <Bar dataKey="importance" name="Relative Magnitude" fill="#5EEAD4" radius={[0, 6, 6, 0]} isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
+              </div>
+            </GlassCard>
+          )}
+
+          {tab === "card" && (
+            <GlassCard>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-rg-ink">
+                  Research Model Card — {active.model_code}
+                </h3>
+                <StatusBadge tone="lavender">UNVALIDATED SYNTHETIC PROTOTYPE</StatusBadge>
+              </div>
+              <div className="mt-4 grid gap-4 md:grid-cols-2 text-xs">
+                <div className="rounded-xl border border-rg-blue/60 bg-white/85 p-3.5">
+                  <p className="font-bold text-rg-ink">Intended Use</p>
+                  <p className="mt-1 text-rg-muted leading-relaxed">
+                    Software pipeline verification, reproducible run-on-run research benchmarking,
+                    and human-reviewed exploratory decision support using synthetic dimensionless
+                    USFD fixtures.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+                  <p className="font-bold text-rose-900">Out-of-Scope / Prohibited Use</p>
+                  <p className="mt-1 text-rose-800 leading-relaxed">
+                    Operational railway safety decisions, autonomous track control, statutory
+                    condemnation thresholds, or claiming certified remaining service life (RSL).
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white/85 p-3.5">
+                  <p className="font-bold text-rg-ink">Evaluation &amp; Leakage Prevention</p>
+                  <p className="mt-1 text-rg-muted leading-relaxed">
+                    {active.metrics_json.repeated_splits ?? 1}× repeated deterministic asset-grouped
+                    60/20/20 splits (seed {active.metrics_json.random_seed}). Model selection uses
+                    validation RMSE mean exclusively; independent test sets are never peeked at.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white/85 p-3.5">
+                  <p className="font-bold text-rg-ink">Key Substitutions &amp; Limitations</p>
+                  <p className="mt-1 text-rg-muted leading-relaxed">
+                    {active.metrics_json.xgboost_note} Small synthetic samples exhibit split
+                    variance; 90% intervals are empirical residual quantiles, not calibrated field
+                    guarantees.
+                  </p>
+                </div>
               </div>
             </GlassCard>
           )}

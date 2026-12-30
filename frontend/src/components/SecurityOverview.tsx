@@ -4,6 +4,7 @@ import { ApiError, checkAbacScope, fetchDashboardSummary, fetchDivisions } from 
 import { GUIDED_WORKFLOW_STEPS } from "../guidedDemo";
 import type { AppView, DashboardSummary, ScopeCheckResponse, UserProfile } from "../types";
 import { SyntheticNetworkMap } from "./SyntheticNetworkMap";
+import { JudgeDemoMode } from "./JudgeDemoMode";
 import { AlertBanner, GlassCard, KpiTile, StatusBadge } from "./ui";
 
 const CommandCenterCharts = lazy(() =>
@@ -54,6 +55,7 @@ export function SecurityOverview({
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [securityOpen, setSecurityOpen] = useState(!canAnalyze);
+  const [judgeOpen, setJudgeOpen] = useState(false);
 
   const loadSummary = useCallback(() => {
     fetchDashboardSummary()
@@ -156,17 +158,30 @@ export function SecurityOverview({
                 <>
                   <button
                     type="button"
-                    onClick={() => onNavigate("digital_twin")}
-                    className="rg-btn-secondary flex-1 whitespace-nowrap !px-3.5 !py-2 !text-xs"
+                    onClick={() => setJudgeOpen(true)}
+                    className="rg-btn-secondary flex-1 whitespace-nowrap !border-rg-lavender !bg-rg-lavender-soft/80 !px-3.5 !py-2 !text-xs !text-rg-lavender-accent hover:!bg-rg-lavender"
                   >
-                    Explore 3D Twin
+                    Judge Mode
                   </button>
                   <button
                     type="button"
-                    onClick={() => onNavigate("reports")}
+                    onClick={() => onNavigate("digital_twin")}
                     className="rg-btn-secondary flex-1 whitespace-nowrap !px-3.5 !py-2 !text-xs"
                   >
-                    PDF Reports
+                    3D Twin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!document.fullscreenElement) {
+                        void document.documentElement.requestFullscreen?.().catch(() => null);
+                      } else {
+                        void document.exitFullscreen?.().catch(() => null);
+                      }
+                    }}
+                    className="rg-btn-secondary whitespace-nowrap !px-3 !py-2 !text-xs"
+                  >
+                    Present
                   </button>
                 </>
               )}
@@ -499,6 +514,15 @@ export function SecurityOverview({
           </div>
         )}
       </GlassCard>
+
+      {onNavigate && (
+        <JudgeDemoMode
+          open={judgeOpen}
+          onClose={() => setJudgeOpen(false)}
+          onNavigate={onNavigate}
+          summary={summary}
+        />
+      )}
     </div>
   );
 }

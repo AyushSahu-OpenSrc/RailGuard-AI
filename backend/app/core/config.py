@@ -77,9 +77,7 @@ class Settings(BaseSettings):
         if self.cookie_samesite == "none" and not self.effective_cookie_secure:
             raise ValueError("COOKIE_SAMESITE='none' requires COOKIE_SECURE=true (HTTPS only).")
         if self.cookie_samesite == "none" and not self.effective_cookie_secure:
-            raise ValueError(
-                "COOKIE_SAMESITE='none' requires COOKIE_SECURE=true (HTTPS only)."
-            )
+            raise ValueError("COOKIE_SAMESITE='none' requires COOKIE_SECURE=true (HTTPS only).")
         return self
 
     @property
