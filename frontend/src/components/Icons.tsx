@@ -115,3 +115,12 @@ export function CompareIcon({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+export function TrendIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 18h16M5 14l4.5-4.5 3.5 3 6-6.5" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.5 6H19v3.5" />
+    </svg>
+  );
+}

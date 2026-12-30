@@ -20,12 +20,14 @@ import {
   MenuIcon,
   RailAssetIcon,
   ShieldIcon,
+  TrendIcon,
   UploadIcon,
   UsersIcon,
 } from "./components/Icons";
 import { InspectionHistoryView } from "./components/InspectionHistoryView";
 import { LocationHierarchyView } from "./components/LocationHierarchyView";
 import { SecurityOverview } from "./components/SecurityOverview";
+import { TrendAnalysisView } from "./components/TrendAnalysisView";
 import type { ApiMeta, AppView, UserProfile } from "./types";
 
 interface NavItem {
@@ -40,6 +42,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "assets", label: "Asset Registry", requiredPermission: "assets:read" },
   { id: "imports", label: "Import & Validation", requiredPermission: "analysis:read" },
   { id: "comparisons", label: "Run Comparison", requiredPermission: "analysis:read" },
+  { id: "trends", label: "Trend Analysis", requiredPermission: "analysis:read" },
   { id: "datasets", label: "Datasets & Provenance", requiredPermission: "analysis:read" },
   { id: "history", label: "Inspection History", requiredPermission: "analysis:read" },
   { id: "account", label: "Account & MFA" },
@@ -53,6 +56,7 @@ const VIEW_TITLES: Record<AppView, string> = {
   assets: "Rail & Weld Asset Registry",
   imports: "Historical Import & Validation Pipeline",
   comparisons: "Run-on-Run Comparison & Matching",
+  trends: "Defect Growth Trends & Change Detection",
   datasets: "Dataset Management & Provenance",
   history: "Synthetic USFD Inspection History",
   account: "Account, MFA & Active Sessions",
@@ -66,6 +70,7 @@ function renderNavIcon(id: AppView) {
   if (id === "assets") return <RailAssetIcon className="h-4 w-4" />;
   if (id === "imports") return <UploadIcon className="h-4 w-4" />;
   if (id === "comparisons") return <CompareIcon className="h-4 w-4" />;
+  if (id === "trends") return <TrendIcon className="h-4 w-4" />;
   if (id === "datasets") return <DatabaseIcon className="h-4 w-4" />;
   if (id === "history") return <HistoryIcon className="h-4 w-4" />;
   if (id === "account") return <LockIcon className="h-4 w-4" />;
@@ -139,7 +144,7 @@ export function App() {
         </span>
       </div>
       <span className="font-medium text-rg-muted">
-        Phase 07 · Run-on-Run Comparison {meta ? `· v${meta.version}` : ""}
+        Phase 08 · Growth & Trend Analysis {meta ? `· v${meta.version}` : ""}
       </span>
     </div>
   );
@@ -299,6 +304,9 @@ export function App() {
             )}
             {activeView === "comparisons" && user.permissions.includes("analysis:read") && (
               <ComparisonDashboardView user={user} />
+            )}
+            {activeView === "trends" && user.permissions.includes("analysis:read") && (
+              <TrendAnalysisView user={user} />
             )}
             {activeView === "datasets" && user.permissions.includes("analysis:read") && (
               <DatasetsView

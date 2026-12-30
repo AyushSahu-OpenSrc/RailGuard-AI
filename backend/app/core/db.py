@@ -48,6 +48,7 @@ def init_database(engine: Engine) -> None:
     from app.models import imports as _import_models  # noqa: F401
     from app.models import research as _research_models  # noqa: F401
     from app.models import security as _security_models  # noqa: F401
+    from app.models import trends as _trend_models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 

@@ -97,11 +97,135 @@ export type AppView =
   | "assets"
   | "imports"
   | "comparisons"
+  | "trends"
   | "datasets"
   | "history"
   | "account"
   | "admin_users"
   | "admin_audit";
+
+export type TrendClassification =
+  | "ACCELERATING_GROWTH"
+  | "STEADY_GROWTH"
+  | "POSSIBLE_GROWTH_NOISY"
+  | "STABLE_WITHIN_NOISE"
+  | "DECREASING_OR_ARTIFACT"
+  | "VOLATILE_OR_ANOMALOUS"
+  | "INSUFFICIENT_DATA";
+
+export interface TrendPoint {
+  obs_id: string;
+  obs_code: string;
+  run_sequence: number;
+  run_date_iso: string;
+  exposure_index: number | null;
+  size_index: number;
+  amplitude_index: number | null;
+  severity_label: string;
+  fitted_size: number | null;
+  envelope_upper: number | null;
+  envelope_lower: number | null;
+  delta_size: number | null;
+  delta_size_per_run: number | null;
+  delta_size_per_90d: number | null;
+  delta_size_per_exposure: number | null;
+  delta_amplitude_per_run: number | null;
+  noise_status: string | null;
+}
+
+export interface ChangeEventItem {
+  event_type: string;
+  run_sequence: number;
+  obs_code: string;
+  previous_size: number;
+  current_size: number;
+  delta_size: number;
+  score: number;
+  message: string;
+}
+
+export interface TrendTrackResult {
+  id: string;
+  track_key: string;
+  specimen_id: string | null;
+  specimen_code: string | null;
+  latest_obs_id: string | null;
+  specimen_type: string;
+  division_scope: string;
+  zone_label: string;
+  defect_family: string;
+  usable_points: number;
+  excluded_duplicates: number;
+  excluded_missing: number;
+  latest_size_index: number | null;
+  latest_severity: string;
+  total_size_change: number | null;
+  ols_slope_per_run: number | null;
+  ols_intercept: number | null;
+  ols_r_squared: number | null;
+  theil_sen_slope_per_run: number | null;
+  slope_per_exposure: number | null;
+  slope_per_90d: number | null;
+  residual_std: number | null;
+  mk_s_stat: number | null;
+  mk_z_score: number | null;
+  mk_p_value: number | null;
+  trend_classification: TrendClassification;
+  change_detected: boolean;
+  change_event_count: number;
+  max_severity_escalated: boolean;
+  points: TrendPoint[];
+  change_events: ChangeEventItem[];
+  explanation_text: string;
+  flagged_review_id: string | null;
+}
+
+export interface CohortSummaryItem {
+  dimension: "defect_family" | "zone_label" | "specimen_type";
+  cohort_value: string;
+  track_count: number;
+  usable_track_count: number;
+  insufficient_data_count: number;
+  growing_count: number;
+  accelerating_count: number;
+  noisy_or_artifact_count: number;
+  change_event_tracks: number;
+  escalated_tracks: number;
+  mean_theil_sen_slope: number | null;
+  median_theil_sen_slope: number | null;
+}
+
+export interface TransitionMatrixData {
+  labels: string[];
+  counts: Record<string, Record<string, number>>;
+  probabilities: Record<string, Record<string, number>>;
+  total_transitions: number;
+  escalation_count: number;
+  deescalation_count: number;
+  unchanged_count: number;
+}
+
+export interface TrendRunSummary {
+  id: string;
+  analysis_code: string;
+  dataset_batch_id: string;
+  batch_code: string | null;
+  division_scope: string;
+  grouping_mode: "TRACK_DEFECT_UID" | "SPECIMEN_CODE";
+  noise_floor: number;
+  significance_alpha: number;
+  change_threshold: number;
+  summary_json: Record<string, number | string | null>;
+  data_source_type: string;
+  created_at: string;
+}
+
+export interface TrendRunDetail extends TrendRunSummary {
+  transition_matrix: TransitionMatrixData;
+  cohorts: CohortSummaryItem[];
+  tracks: TrendTrackResult[];
+  disclaimer: string;
+}
 
 export type MatchAlgorithm = "EXACT_ID" | "GREEDY_PROXIMITY" | "OPTIMAL_HUNGARIAN";
 

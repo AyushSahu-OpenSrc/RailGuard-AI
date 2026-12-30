@@ -24,6 +24,9 @@ import type {
   SessionItem,
   SpecimenHistory,
   TrackLocation,
+  TrendRunDetail,
+  TrendRunSummary,
+  TrendTrackResult,
   UserProfile,
 } from "./types";
 
@@ -656,6 +659,60 @@ export async function downloadComparisonExport(
   const a = document.createElement("a");
   a.href = url;
   a.download = `${comparisonCode}_comparison.${format}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function runTrendAnalysis(payload: {
+  dataset_batch_id: string;
+  division_scope?: string | null;
+  grouping_mode: "TRACK_DEFECT_UID" | "SPECIMEN_CODE";
+  noise_floor: number;
+  significance_alpha: number;
+  change_threshold: number;
+}): Promise<TrendRunDetail> {
+  return apiRequest<TrendRunDetail>("/api/v1/trends/run", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchTrendRuns(): Promise<TrendRunSummary[]> {
+  return apiRequest<TrendRunSummary[]>("/api/v1/trends");
+}
+
+export async function fetchTrendRunDetail(runId: string): Promise<TrendRunDetail> {
+  return apiRequest<TrendRunDetail>(`/api/v1/trends/${encodeURIComponent(runId)}`);
+}
+
+export async function flagTrackForReview(
+  runId: string,
+  trackId: string,
+  rationale: string,
+): Promise<TrendTrackResult> {
+  return apiRequest<TrendTrackResult>(
+    `/api/v1/trends/${encodeURIComponent(runId)}/tracks/${encodeURIComponent(trackId)}/flag-review`,
+    { method: "POST", body: JSON.stringify({ rationale }) },
+  );
+}
+
+export async function downloadTrendExport(
+  runId: string,
+  analysisCode: string,
+  format: "csv" | "json",
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE}/api/v1/trends/${encodeURIComponent(runId)}/export?format=${format}`,
+    { method: "GET", credentials: "include" },
+  );
+  if (!response.ok) throw new ApiError("Trend export failed.", response.status);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${analysisCode}_trends.${format}`;
   document.body.appendChild(a);
   a.click();
   a.remove();

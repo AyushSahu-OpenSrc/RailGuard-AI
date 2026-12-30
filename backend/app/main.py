@@ -18,6 +18,7 @@ from app.api.datasets import router as datasets_router
 from app.api.health import router as health_router
 from app.api.imports import router as imports_router
 from app.api.security_admin import router as security_admin_router
+from app.api.trends import router as trends_router
 from app.core.config import Settings, get_settings
 from app.core.db import build_engine, build_session_factory, get_db, init_database
 from app.core.rate_limit import SlidingWindowRateLimiter
@@ -177,6 +178,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(assets_router)
     app.include_router(imports_router)
     app.include_router(comparisons_router)
+    app.include_router(trends_router)
     return app
 
 
