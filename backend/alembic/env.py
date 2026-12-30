@@ -7,6 +7,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import get_settings
 from app.core.db import Base
+from app.models import agents as _agent_models  # noqa: F401
 from app.models import assets as _asset_models  # noqa: F401
 from app.models import comparisons as _comparison_models  # noqa: F401
 from app.models import imports as _import_models  # noqa: F401

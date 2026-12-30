@@ -30,7 +30,7 @@ def test_healthz_returns_ok_and_security_headers(client: TestClient) -> None:
     assert response.json() == {
         "status": "ok",
         "service": "railguard-ai-api",
-        "version": "0.9.0",
+        "version": "1.0.0",
     }
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"

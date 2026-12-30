@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "RailGuard AI"
-    app_version: str = "0.9.0"
+    app_version: str = "1.0.0"
     app_env: Literal["development", "test", "production"] = "development"
     app_debug: bool = False
     data_source_mode: Literal["synthetic", "authorized"] = "synthetic"

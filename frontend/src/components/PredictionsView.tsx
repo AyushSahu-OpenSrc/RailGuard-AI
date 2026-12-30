@@ -1,0 +1,409 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import {
+  ApiError,
+  downloadModelExport,
+  fetchDatasets,
+  fetchModelVersions,
+  trainForecastModels,
+} from "../api";
+import type { DatasetBatch, ModelVersionItem } from "../types";
+import { ChartIcon, TableIcon } from "./Icons";
+import { AlertBanner, EmptyState, GlassCard, KpiTile, StatusBadge, TabBar } from "./ui";
+
+type PredTab = "compare" | "forecasts" | "explain";
+
+export function PredictionsView() {
+  const [tab, setTab] = useState<PredTab>("compare");
+  const [batches, setBatches] = useState<DatasetBatch[]>([]);
+  const [batchId, setBatchId] = useState("");
+  const [seed, setSeed] = useState(42);
+  const [horizon, setHorizon] = useState(1);
+  const [models, setModels] = useState<ModelVersionItem[]>([]);
+  const [active, setActive] = useState<ModelVersionItem | null>(null);
+  const [chartMode, setChartMode] = useState<"chart" | "table">("chart");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([fetchDatasets(), fetchModelVersions()])
+      .then(([dsList, mvList]) => {
+        setBatches(dsList);
+        setModels(mvList);
+        if (dsList[0]) setBatchId(dsList[0].id);
+        if (mvList[0]) setActive(mvList[0]);
+      })
+      .catch((err) => {
+        setError(err instanceof ApiError ? err.message : "Could not load ML workspace.");
+      });
+  }, []);
+
+  async function handleTrain() {
+    if (!batchId) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await trainForecastModels({
+        dataset_batch_id: batchId,
+        random_seed: seed,
+        horizon_runs: horizon,
+      });
+      setActive(res);
+      setModels((prev) => [res, ...prev]);
+      setNotice(
+        res.metrics_json.status === "COMPLETED"
+          ? `Trained ${res.model_code} — Best validation model: ${res.algorithm_name} (unvalidated synthetic demo).`
+          : `Recorded ${res.model_code} as INSUFFICIENT_DATA (${res.metrics_json.total_step_pairs} step pairs; 12 required).`,
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Model training failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const evalRows = useMemo(() => active?.metrics_json.models ?? [], [active]);
+  const bestModelRow = useMemo(() => {
+    if (!active) return null;
+    return evalRows.find((r) => r.model_name === active.algorithm_name) ?? evalRows[0] ?? null;
+  }, [active, evalRows]);
+
+  const explainData = useMemo(() => {
+    if (!bestModelRow) return [];
+    return Object.entries(bestModelRow.explainability).map(([feature, value]) => ({
+      feature: feature.replace(/_/g, " "),
+      importance: Math.abs(Number(value)),
+      signed: Number(value),
+    }));
+  }, [bestModelRow]);
+
+  return (
+    <div className="space-y-5">
+      <GlassCard>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <StatusBadge tone="lavender">SYNTHETIC ML RESEARCH ONLY · NOT FIELD VALIDATED</StatusBadge>
+            <h2 className="mt-2 text-lg font-bold text-rg-ink">
+              Reproducible Forecasting &amp; Model Comparison
+            </h2>
+            <p className="mt-1 text-xs text-rg-muted">
+              Asset-grouped 60/20/20 train/validation/test splits comparing Naive Persistence,
+              Linear Regression, Random Forest, and Gradient Boosting with 90% conformal residual
+              intervals.
+            </p>
+          </div>
+          {active && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void downloadModelExport(active.id, active.model_code, "csv")}
+                className="rg-btn-secondary !py-2 !text-xs"
+              >
+                Export CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => void downloadModelExport(active.id, active.model_code, "json")}
+                className="rg-btn-secondary !py-2 !text-xs"
+              >
+                Export JSON
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="block lg:col-span-2">
+            <span className="text-[11px] font-semibold text-rg-muted">Dataset Batch</span>
+            <select
+              value={batchId}
+              onChange={(e) => setBatchId(e.target.value)}
+              className="rg-input mt-1"
+            >
+              {batches.length === 0 && <option value="">No batches available</option>}
+              {batches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.batch_code} — {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-[11px] font-semibold text-rg-muted">Random Seed</span>
+            <input
+              type="number"
+              min={1}
+              max={999999}
+              value={seed}
+              onChange={(e) => setSeed(Number(e.target.value) || 42)}
+              className="rg-input mt-1 tabular-nums"
+            />
+          </label>
+          <label className="block">
+            <span className="text-[11px] font-semibold text-rg-muted">Horizon (Cycles)</span>
+            <select
+              value={horizon}
+              onChange={(e) => setHorizon(Number(e.target.value))}
+              className="rg-input mt-1"
+            >
+              <option value={1}>+1 Cycle</option>
+              <option value={2}>+2 Cycles</option>
+              <option value={3}>+3 Cycles</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          {models.length > 0 ? (
+            <select
+              aria-label="Select saved model run"
+              value={active?.id ?? ""}
+              onChange={(e) => setActive(models.find((m) => m.id === e.target.value) ?? null)}
+              className="rg-input !w-64 !py-1.5 !text-xs"
+            >
+              {models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.model_code} · {m.algorithm_name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-xs text-rg-muted">No models trained yet</span>
+          )}
+          <button
+            type="button"
+            disabled={busy || !batchId}
+            onClick={() => void handleTrain()}
+            className="rg-btn-primary"
+          >
+            {busy ? "Training Suite…" : "Train & Evaluate Models"}
+          </button>
+        </div>
+
+        {error && (
+          <AlertBanner tone="error" className="mt-3">
+            {error}
+          </AlertBanner>
+        )}
+        {notice && (
+          <AlertBanner tone="success" className="mt-3">
+            {notice}
+          </AlertBanner>
+        )}
+      </GlassCard>
+
+      {active && (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <KpiTile
+              label="Evaluation Status"
+              value={active.metrics_json.status}
+              tone={active.metrics_json.status === "COMPLETED" ? "mint" : "amber"}
+              caption={`${active.metrics_json.total_step_pairs} step pairs (${active.metrics_json.train_pairs}/${active.metrics_json.val_pairs}/${active.metrics_json.test_pairs})`}
+            />
+            <KpiTile
+              label="Best Val Model"
+              value={active.algorithm_name.replace(/_/g, " ")}
+              tone="blue"
+              caption="validated_for_field_use = false"
+            />
+            <KpiTile
+              label="Held-out Test RMSE"
+              value={bestModelRow ? bestModelRow.test_rmse.toFixed(2) : "—"}
+              tone="lavender"
+              caption={bestModelRow ? `Test MAE ${bestModelRow.test_mae.toFixed(2)} idx` : "—"}
+            />
+            <KpiTile
+              label="90% Interval Coverage"
+              value={bestModelRow ? `${bestModelRow.coverage_90_pct}%` : "—"}
+              caption={
+                bestModelRow
+                  ? `±${bestModelRow.interval_half_width_90.toFixed(2)} idx half-width`
+                  : "—"
+              }
+            />
+          </div>
+
+          <AlertBanner tone="info">{active.metrics_json.xgboost_note}</AlertBanner>
+
+          <TabBar<PredTab>
+            ariaLabel="Prediction sections"
+            activeId={tab}
+            onChange={setTab}
+            tabs={[
+              { id: "compare", label: "Model Comparison" },
+              { id: "forecasts", label: `Track Forecasts (${active.metrics_json.forecasts_preview.length})` },
+              { id: "explain", label: "Feature Explainability" },
+            ]}
+          />
+
+          {tab === "compare" && (
+            <GlassCard>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-rg-ink">
+                  Validation vs Independent Test RMSE (Dimensionless Index)
+                </h3>
+                <div className="inline-flex rounded-xl border border-slate-200 bg-white/85 p-0.5">
+                  <button
+                    type="button"
+                    aria-label="Chart view"
+                    onClick={() => setChartMode("chart")}
+                    className={`rounded-lg p-1.5 ${chartMode === "chart" ? "bg-rg-blue/70 text-blue-900" : "text-rg-muted"}`}
+                  >
+                    <ChartIcon className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Table view"
+                    onClick={() => setChartMode("table")}
+                    className={`rounded-lg p-1.5 ${chartMode === "table" ? "bg-rg-blue/70 text-blue-900" : "text-rg-muted"}`}
+                  >
+                    <TableIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              {evalRows.length === 0 ? (
+                <p className="mt-4 text-xs text-rg-muted">
+                  Insufficient synthetic step pairs to train models. Generate a batch with more
+                  specimens/runs (minimum 12 step pairs).
+                </p>
+              ) : chartMode === "chart" ? (
+                <div className="mt-4 h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={evalRows}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                      <XAxis dataKey="model_name" tick={{ fontSize: 10, fill: "#475569" }} />
+                      <YAxis tick={{ fontSize: 11, fill: "#475569" }} />
+                      <Tooltip />
+                      <Legend verticalAlign="top" height={28} />
+                      <Bar dataKey="val_rmse" name="Validation RMSE" fill="#93C5FD" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                      <Bar dataKey="test_rmse" name="Test RMSE" fill="#C4B5FD" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[680px] text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-[11px] uppercase text-rg-muted">
+                        <th className="py-2 pr-2">Model</th>
+                        <th className="py-2 pr-2 text-right">Val MAE</th>
+                        <th className="py-2 pr-2 text-right">Val RMSE</th>
+                        <th className="py-2 pr-2 text-right">Test MAE</th>
+                        <th className="py-2 pr-2 text-right">Test RMSE</th>
+                        <th className="py-2 pr-2 text-right">Test R²</th>
+                        <th className="py-2 text-right">vs Baseline</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {evalRows.map((r) => (
+                        <tr key={r.model_name}>
+                          <td className="py-2.5 pr-2 font-semibold text-rg-ink">{r.model_name}</td>
+                          <td className="py-2.5 pr-2 text-right font-mono">{r.val_mae.toFixed(3)}</td>
+                          <td className="py-2.5 pr-2 text-right font-mono">{r.val_rmse.toFixed(3)}</td>
+                          <td className="py-2.5 pr-2 text-right font-mono">{r.test_mae.toFixed(3)}</td>
+                          <td className="py-2.5 pr-2 text-right font-mono">{r.test_rmse.toFixed(3)}</td>
+                          <td className="py-2.5 pr-2 text-right font-mono">{r.test_r2.toFixed(3)}</td>
+                          <td className="py-2.5 text-right font-mono">{r.vs_baseline_rmse_pct.toFixed(1)}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </GlassCard>
+          )}
+
+          {tab === "forecasts" && (
+            <GlassCard>
+              <h3 className="text-sm font-bold text-rg-ink">
+                Illustrative +{active.metrics_json.horizon_runs}-Cycle Projections (NOT Certified RSL)
+              </h3>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] uppercase text-rg-muted">
+                      <th className="py-2 pr-2">Track</th>
+                      <th className="py-2 pr-2 text-right">Last Size</th>
+                      <th className="py-2 pr-2 text-right">ML Forecast</th>
+                      <th className="py-2 pr-2 text-right">90% Interval</th>
+                      <th className="py-2 pr-2 text-right">Holt TS</th>
+                      <th className="py-2">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {active.metrics_json.forecasts_preview.map((f) => (
+                      <tr key={f.track_key}>
+                        <td className="py-2.5 pr-2">
+                          <p className="font-semibold text-rg-ink">{f.track_key}</p>
+                          <p className="text-[11px] text-rg-muted">{f.specimen_code ?? "Unlinked"}</p>
+                        </td>
+                        <td className="py-2.5 pr-2 text-right font-mono">{f.last_size_index.toFixed(2)}</td>
+                        <td className="py-2.5 pr-2 text-right font-mono font-bold text-rg-primary">
+                          {f.predicted_size_index.toFixed(2)}
+                        </td>
+                        <td className="py-2.5 pr-2 text-right font-mono text-rg-muted">
+                          [{f.interval_lower_90.toFixed(1)}, {f.interval_upper_90.toFixed(1)}]
+                        </td>
+                        <td className="py-2.5 pr-2 text-right font-mono">
+                          {f.holt_smoothing_forecast !== null ? f.holt_smoothing_forecast.toFixed(2) : "—"}
+                        </td>
+                        <td className="py-2.5">
+                          <StatusBadge tone={f.insufficient_history ? "amber" : "mint"}>
+                            {f.insufficient_history ? "Low history (<3)" : "Synthetic proj."}
+                          </StatusBadge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </GlassCard>
+          )}
+
+          {tab === "explain" && (
+            <GlassCard>
+              <h3 className="text-sm font-bold text-rg-ink">
+                Feature Explainability — {bestModelRow?.model_name ?? "—"}
+              </h3>
+              <p className="mt-1 text-xs text-rg-muted">
+                Normalized feature importance / coefficient magnitudes on synthetic training inputs.
+              </p>
+              <div className="mt-4 h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={explainData} layout="vertical" margin={{ left: 30, right: 20 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis type="number" tick={{ fontSize: 11, fill: "#475569" }} />
+                    <YAxis type="category" dataKey="feature" width={130} tick={{ fontSize: 11, fill: "#475569" }} />
+                    <Tooltip />
+                    <Bar dataKey="importance" name="Relative Magnitude" fill="#5EEAD4" radius={[0, 6, 6, 0]} isAnimationActive={false} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </GlassCard>
+          )}
+        </>
+      )}
+
+      {!active && (
+        <EmptyState
+          title="No model evaluations yet"
+          description="Select a synthetic dataset batch above and click Train & Evaluate Models to run asset-grouped Naive, Linear Regression, Random Forest, and Gradient Boosting benchmarks."
+        />
+      )}
+    </div>
+  );
+}
+export default PredictionsView;

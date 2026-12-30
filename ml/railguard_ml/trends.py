@@ -564,11 +564,7 @@ def analyze_track(
                 d_per_exp = round(d_size / d_exp, 4) if d_exp > 0 else None
             else:
                 d_per_exp = None
-            if (
-                prev.amplitude_index is not None
-                and pt.amplitude_index is not None
-                and d_seq > 0
-            ):
+            if prev.amplitude_index is not None and pt.amplitude_index is not None and d_seq > 0:
                 d_amp = round((pt.amplitude_index - prev.amplitude_index) / d_seq, 3)
             else:
                 d_amp = None
@@ -644,9 +640,7 @@ def analyze_track(
 def compute_transition_matrix(tracks: list[TrackTrendResult]) -> TransitionMatrixResult:
     """Build successive severity transition count and probability matrix."""
     labels = list(SEVERITY_ORDER)
-    counts: dict[str, dict[str, int]] = {
-        src: {dst: 0 for dst in labels} for src in labels
-    }
+    counts: dict[str, dict[str, int]] = {src: {dst: 0 for dst in labels} for src in labels}
     total = 0
     escalations = 0
     deescalations = 0
@@ -677,8 +671,7 @@ def compute_transition_matrix(tracks: list[TrackTrendResult]) -> TransitionMatri
     for src in labels:
         row_sum = sum(counts[src].values())
         probs[src] = {
-            dst: round(counts[src][dst] / row_sum, 4) if row_sum > 0 else 0.0
-            for dst in labels
+            dst: round(counts[src][dst] / row_sum, 4) if row_sum > 0 else 0.0 for dst in labels
         }
 
     return TransitionMatrixResult(
@@ -707,9 +700,7 @@ def _compute_cohorts(tracks: list[TrackTrendResult]) -> list[CohortSummary]:
         for val in sorted(grouped):
             items = grouped[val]
             slopes = [
-                tr.theil_sen_slope_per_run
-                for tr in items
-                if tr.theil_sen_slope_per_run is not None
+                tr.theil_sen_slope_per_run for tr in items if tr.theil_sen_slope_per_run is not None
             ]
             cohorts.append(
                 CohortSummary(

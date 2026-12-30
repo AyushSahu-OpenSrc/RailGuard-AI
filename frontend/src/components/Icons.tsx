@@ -178,3 +178,42 @@ export function ChartIcon({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+export function BrainIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9.5 4.5A3 3 0 006 7.5c0 .7.2 1.3.5 1.8A3 3 0 005 12a3 3 0 001.5 2.6A3 3 0 009.5 19.5c1.1 0 2-.6 2.5-1.5V6c-.5-.9-1.4-1.5-2.5-1.5zM14.5 4.5A3 3 0 0118 7.5c0 .7-.2 1.3-.5 1.8A3 3 0 0119 12a3 3 0 01-1.5 2.6A3 3 0 0114.5 19.5c-1.1 0-2-.6-2.5-1.5V6c.5-.9 1.4-1.5 2.5-1.5z"
+      />
+    </svg>
+  );
+}
+
+export function CubeIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+    </svg>
+  );
+}
+
+export function BotIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <rect x="4" y="8" width="16" height="11" rx="3" />
+      <path strokeLinecap="round" d="M12 4v4M9 13h.01M15 13h.01M9.5 16h5" />
+    </svg>
+  );
+}
+
+export function ReportIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M7 3h7l5 5v12a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M14 3v5h5M9 13h6M9 17h4" />
+    </svg>
+  );
+}

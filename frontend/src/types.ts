@@ -98,11 +98,160 @@ export type AppView =
   | "imports"
   | "comparisons"
   | "trends"
+  | "predictions"
+  | "digital_twin"
+  | "agents"
+  | "reports"
   | "datasets"
   | "history"
   | "account"
   | "admin_users"
   | "admin_audit";
+
+export interface ModelEvalMetric {
+  model_name: string;
+  algorithm_family: string;
+  val_mae: number;
+  val_rmse: number;
+  val_r2: number;
+  test_mae: number;
+  test_rmse: number;
+  test_r2: number;
+  test_mape_pct: number;
+  vs_baseline_rmse_pct: number;
+  interval_half_width_90: number;
+  coverage_90_pct: number;
+  explainability: Record<string, number>;
+}
+
+export interface TrackForecastItem {
+  track_key: string;
+  specimen_id: string | null;
+  specimen_code: string | null;
+  division_scope: string;
+  last_run_sequence: number;
+  last_size_index: number;
+  horizon_runs: number;
+  predicted_size_index: number;
+  interval_lower_90: number;
+  interval_upper_90: number;
+  holt_smoothing_forecast: number | null;
+  best_model_name: string;
+  insufficient_history: boolean;
+  note: string;
+}
+
+export interface ModelVersionItem {
+  id: string;
+  model_code: string;
+  algorithm_name: string;
+  version_tag: string;
+  training_batch_id: string | null;
+  data_source_type: string;
+  validated_for_field_use: boolean;
+  metrics_json: {
+    status: string;
+    random_seed: number;
+    horizon_runs: number;
+    total_step_pairs: number;
+    train_pairs: number;
+    val_pairs: number;
+    test_pairs: number;
+    unique_tracks: number;
+    excluded_duplicates: number;
+    excluded_missing: number;
+    xgboost_available: boolean;
+    xgboost_note: string;
+    best_model_name: string | null;
+    batch_code?: string;
+    division_scope?: string;
+    models: ModelEvalMetric[];
+    forecasts_preview: TrackForecastItem[];
+  };
+  disclaimer: string;
+  created_at: string;
+}
+
+export interface TwinTimelinePoint {
+  run_sequence: number;
+  run_code: string;
+  obs_code: string;
+  zone_label: string;
+  defect_family: string;
+  severity_label: string;
+  size_index: number;
+  amplitude_index: number | null;
+  exposure_index: number | null;
+}
+
+export interface TwinSpecimenItem {
+  id: string;
+  specimen_code: string;
+  specimen_type: string;
+  division_scope: string;
+  corridor_label: string;
+  chainage_index: number;
+  rail_side: string;
+  data_source_type: string;
+  timeline: TwinTimelinePoint[];
+  forecast: {
+    horizon_runs: number;
+    predicted_size_index: number;
+    interval_lower_90: number | null;
+    interval_upper_90: number | null;
+  } | null;
+}
+
+export interface AgentStepItem {
+  step_order: number;
+  agent_name: string;
+  tool_scope: string;
+  status: string;
+  output_summary: string;
+  output_json: Record<string, unknown>;
+  executed_at: string;
+}
+
+export interface AgentWorkflowItem {
+  id: string;
+  workflow_code: string;
+  dataset_batch_id: string;
+  division_scope: string;
+  provider_mode: string;
+  objective: string;
+  approval_status: string;
+  summary_markdown: string;
+  citations_json: { type: string; code: string; source?: string }[];
+  data_source_type: string;
+  review_rationale: string;
+  reviewed_at: string | null;
+  created_at: string;
+  steps: AgentStepItem[];
+  disclaimer: string;
+}
+
+export interface ReportCatalogItem {
+  id: string;
+  report_type: "provenance" | "comparison" | "trend" | "model";
+  code: string;
+  title: string;
+  division_scope: string;
+  data_source_type: string;
+  validation_status: string;
+  summary: string;
+  created_at: string;
+}
+
+export interface HumanReviewItem {
+  id: string;
+  specimen_id: string;
+  specimen_code: string | null;
+  division_scope: string;
+  review_status: string;
+  rationale: string;
+  reviewed_at: string;
+  certification_note: string;
+}
 
 export type TrendClassification =
   | "ACCELERATING_GROWTH"

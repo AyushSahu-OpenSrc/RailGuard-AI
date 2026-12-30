@@ -1,7 +1,7 @@
 {
   "name": "railguard-ai-frontend",
   "private": true,
-  "version": "0.9.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,9 +12,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@types/three": "^0.188.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "recharts": "^3.11.3"
+    "recharts": "^3.11.3",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

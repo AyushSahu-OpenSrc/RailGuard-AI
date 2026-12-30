@@ -1,4 +1,5 @@
 import type {
+  AgentWorkflowItem,
   ApiMeta,
   AssetListResponse,
   AssetMaintenanceEvent,
@@ -10,7 +11,9 @@ import type {
   ComparisonDetail,
   ComparisonSummary,
   DatasetBatch,
+  HumanReviewItem,
   MatchAlgorithm,
+  ModelVersionItem,
   DefectObservation,
   HistoricalComparisonGroup,
   ImportJobDetail,
@@ -19,6 +22,7 @@ import type {
   LocationTreeNode,
   MfaConfirmResponse,
   MfaSetupResponse,
+  ReportCatalogItem,
   Role,
   ScopeCheckResponse,
   SessionItem,
@@ -27,6 +31,7 @@ import type {
   TrendRunDetail,
   TrendRunSummary,
   TrendTrackResult,
+  TwinSpecimenItem,
   UserProfile,
 } from "./types";
 
@@ -717,4 +722,128 @@ export async function downloadTrendExport(
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+// Phase 10: Predictions API
+export async function trainForecastModels(payload: {
+  dataset_batch_id: string;
+  division_scope?: string | null;
+  random_seed: number;
+  horizon_runs: number;
+}): Promise<ModelVersionItem> {
+  return apiRequest<ModelVersionItem>("/api/v1/predictions/train", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchModelVersions(): Promise<ModelVersionItem[]> {
+  return apiRequest<ModelVersionItem[]>("/api/v1/predictions/models");
+}
+
+export async function downloadModelExport(
+  modelId: string,
+  modelCode: string,
+  format: "csv" | "json",
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE}/api/v1/predictions/models/${encodeURIComponent(modelId)}/export?format=${format}`,
+    { method: "GET", credentials: "include" },
+  );
+  if (!response.ok) throw new ApiError("Model export failed.", response.status);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${modelCode}_models.${format}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// Phase 11: Digital Twin API
+export async function fetchTwinSpecimens(datasetBatchId?: string): Promise<{
+  batch: { id: string; batch_code: string; name: string } | null;
+  specimens: TwinSpecimenItem[];
+  assumptions?: string[];
+  disclaimer: string;
+}> {
+  const q = datasetBatchId ? `?dataset_batch_id=${encodeURIComponent(datasetBatchId)}` : "";
+  return apiRequest(`/api/v1/digital-twin/specimens${q}`);
+}
+
+// Phase 12: Bounded Agentic AI API
+export async function runAgentWorkflow(payload: {
+  dataset_batch_id: string;
+  objective: string;
+}): Promise<AgentWorkflowItem> {
+  return apiRequest<AgentWorkflowItem>("/api/v1/agents/workflows/run", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchAgentWorkflows(): Promise<AgentWorkflowItem[]> {
+  return apiRequest<AgentWorkflowItem[]>("/api/v1/agents/workflows");
+}
+
+export async function approveAgentWorkflow(
+  workflowId: string,
+  decision: "APPROVED_ADVISORY" | "REJECTED",
+  rationale: string,
+): Promise<AgentWorkflowItem> {
+  return apiRequest<AgentWorkflowItem>(
+    `/api/v1/agents/workflows/${encodeURIComponent(workflowId)}/approve`,
+    { method: "POST", body: JSON.stringify({ decision, rationale }) },
+  );
+}
+
+// Phase 13: Reports & Human Review API
+export async function fetchReportCatalog(params: {
+  report_type?: string;
+  search?: string;
+}): Promise<{ items: ReportCatalogItem[]; total: number; disclaimer: string }> {
+  const qs = new URLSearchParams();
+  if (params.report_type && params.report_type !== "ALL") qs.set("report_type", params.report_type);
+  if (params.search?.trim()) qs.set("search", params.search.trim());
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest(`/api/v1/reports/catalog${suffix}`);
+}
+
+export async function downloadCentralReport(
+  reportType: string,
+  itemId: string,
+  code: string,
+  format: "pdf" | "csv" | "json",
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE}/api/v1/reports/export/${encodeURIComponent(reportType)}/${encodeURIComponent(itemId)}?format=${format}`,
+    { method: "GET", credentials: "include" },
+  );
+  if (!response.ok) throw new ApiError("Report export failed.", response.status);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${code}_${reportType}.${format}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function fetchHumanReviews(): Promise<HumanReviewItem[]> {
+  return apiRequest<HumanReviewItem[]>("/api/v1/reports/reviews");
+}
+
+export async function decideHumanReview(
+  reviewId: string,
+  reviewStatus: "UNDER_REVIEW" | "ACKNOWLEDGED" | "DISMISSED_ARTIFACT",
+  rationale: string,
+): Promise<{ id: string; review_status: string; rationale: string }> {
+  return apiRequest(`/api/v1/reports/reviews/${encodeURIComponent(reviewId)}/decide`, {
+    method: "POST",
+    body: JSON.stringify({ review_status: reviewStatus, rationale }),
+  });
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { clearClientCsrf, fetchMe, fetchPlatformMeta, logoutUser } from "./api";
 import { AccountMfaView } from "./components/AccountMfaView";
@@ -12,9 +12,12 @@ import { HistoricalImportView } from "./components/HistoricalImportView";
 import {
   AuditIcon,
   BellIcon,
+  BotIcon,
+  BrainIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CompareIcon,
+  CubeIcon,
   DatabaseIcon,
   HierarchyIcon,
   HistoryIcon,
@@ -22,6 +25,7 @@ import {
   LogoutIcon,
   MenuIcon,
   RailAssetIcon,
+  ReportIcon,
   SearchIcon,
   ShieldIcon,
   TrendIcon,
@@ -34,6 +38,11 @@ import { SecurityOverview } from "./components/SecurityOverview";
 import { TrendAnalysisView } from "./components/TrendAnalysisView";
 import { StatusBadge } from "./components/ui";
 import type { ApiMeta, AppView, UserProfile } from "./types";
+
+const PredictionsView = lazy(() => import("./components/PredictionsView"));
+const DigitalTwinView = lazy(() => import("./components/DigitalTwinView"));
+const AgentsView = lazy(() => import("./components/AgentsView"));
+const ReportsView = lazy(() => import("./components/ReportsView"));
 
 interface NavItem {
   id: AppView;
@@ -86,6 +95,30 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analytics",
     requiredPermission: "analysis:read",
   },
+  {
+    id: "predictions",
+    label: "ML Predictions",
+    group: "Analytics",
+    requiredPermission: "analysis:read",
+  },
+  {
+    id: "digital_twin",
+    label: "Digital Twin 3D",
+    group: "Analytics",
+    requiredPermission: "analysis:read",
+  },
+  {
+    id: "agents",
+    label: "AI Research Agents",
+    group: "Analytics",
+    requiredPermission: "analysis:read",
+  },
+  {
+    id: "reports",
+    label: "Reports & Reviews",
+    group: "Analytics",
+    requiredPermission: "analysis:read",
+  },
   { id: "account", label: "Account & MFA", group: "Security & Admin" },
   {
     id: "admin_users",
@@ -115,6 +148,10 @@ const VIEW_TITLES: Record<AppView, string> = {
   imports: "Historical Import & Validation Pipeline",
   comparisons: "Run-on-Run Comparison & Matching",
   trends: "Defect Growth Trends & Change Detection",
+  predictions: "AI/ML Research Prediction Engine",
+  digital_twin: "Interactive Virtual Rail & Weld Digital Twin",
+  agents: "Bounded Agentic AI Orchestration",
+  reports: "Research Reports & Human Review Console",
   datasets: "Dataset Management & Provenance",
   history: "Synthetic USFD Inspection History",
   account: "Account, MFA & Active Sessions",
@@ -130,6 +167,10 @@ function renderNavIcon(id: AppView) {
   if (id === "imports") return <UploadIcon className={cls} />;
   if (id === "comparisons") return <CompareIcon className={cls} />;
   if (id === "trends") return <TrendIcon className={cls} />;
+  if (id === "predictions") return <BrainIcon className={cls} />;
+  if (id === "digital_twin") return <CubeIcon className={cls} />;
+  if (id === "agents") return <BotIcon className={cls} />;
+  if (id === "reports") return <ReportIcon className={cls} />;
   if (id === "datasets") return <DatabaseIcon className={cls} />;
   if (id === "history") return <HistoryIcon className={cls} />;
   if (id === "account") return <LockIcon className={cls} />;
@@ -264,7 +305,7 @@ export function App() {
         <StatusBadge tone="blue">ADVISORY ONLY — HUMAN REVIEW REQUIRED</StatusBadge>
       </div>
       <span className="font-medium text-rg-muted">
-        Phase 09 · Design System {meta ? `· v${meta.version}` : ""}
+        RailGuard AI Research Prototype {meta ? `· v${meta.version}` : ""}
       </span>
     </div>
   );
@@ -638,6 +679,26 @@ export function App() {
             {activeView === "trends" && user.permissions.includes("analysis:read") && (
               <TrendAnalysisView user={user} />
             )}
+            <Suspense
+              fallback={
+                <div className="rg-glass rounded-3xl p-8 text-center text-xs font-semibold text-rg-muted">
+                  Loading research module…
+                </div>
+              }
+            >
+              {activeView === "predictions" && user.permissions.includes("analysis:read") && (
+                <PredictionsView />
+              )}
+              {activeView === "digital_twin" && user.permissions.includes("analysis:read") && (
+                <DigitalTwinView />
+              )}
+              {activeView === "agents" && user.permissions.includes("analysis:read") && (
+                <AgentsView user={user} />
+              )}
+              {activeView === "reports" && user.permissions.includes("analysis:read") && (
+                <ReportsView user={user} />
+              )}
+            </Suspense>
             {activeView === "datasets" && user.permissions.includes("analysis:read") && (
               <DatasetsView
                 user={user}

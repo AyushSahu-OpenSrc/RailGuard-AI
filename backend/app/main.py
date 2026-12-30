@@ -11,12 +11,16 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.agents import router as agents_router
 from app.api.assets import router as assets_router
 from app.api.auth import router as auth_router
 from app.api.comparisons import router as comparisons_router
 from app.api.datasets import router as datasets_router
+from app.api.digital_twin import router as digital_twin_router
 from app.api.health import router as health_router
 from app.api.imports import router as imports_router
+from app.api.predictions import router as predictions_router
+from app.api.reports import router as reports_router
 from app.api.security_admin import router as security_admin_router
 from app.api.trends import router as trends_router
 from app.core.config import Settings, get_settings
@@ -179,6 +183,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(imports_router)
     app.include_router(comparisons_router)
     app.include_router(trends_router)
+    app.include_router(predictions_router)
+    app.include_router(digital_twin_router)
+    app.include_router(agents_router)
+    app.include_router(reports_router)
     return app
 
 

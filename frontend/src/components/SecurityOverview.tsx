@@ -82,6 +82,38 @@ const MODULE_LAUNCHPAD: ModuleCard[] = [
     tone: "mint",
     permission: "analysis:read",
   },
+  {
+    id: "predictions",
+    title: "ML Predictions",
+    subtitle: "Naive, Linear, Random Forest & Boosting benchmarks",
+    tag: "Phase 10",
+    tone: "blue",
+    permission: "analysis:read",
+  },
+  {
+    id: "digital_twin",
+    title: "Digital Twin 3D",
+    subtitle: "Virtual rail & weld simulation with 2D fallback",
+    tag: "Phase 11",
+    tone: "lavender",
+    permission: "analysis:read",
+  },
+  {
+    id: "agents",
+    title: "AI Research Agents",
+    subtitle: "7 bounded deterministic agents + approval gate",
+    tag: "Phase 12",
+    tone: "mint",
+    permission: "analysis:read",
+  },
+  {
+    id: "reports",
+    title: "Reports & Reviews",
+    subtitle: "Watermarked PDF/CSV/JSON exports & review queue",
+    tag: "Phase 13",
+    tone: "blue",
+    permission: "analysis:read",
+  },
 ];
 
 export function SecurityOverview({ user, onNavigate }: SecurityOverviewProps) {
