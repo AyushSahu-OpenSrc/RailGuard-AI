@@ -2,13 +2,18 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.db import get_db
 
 router = APIRouter(tags=["system"])
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+DbDep = Annotated[Session, Depends(get_db)]
 
 
 class HealthResponse(BaseModel):
@@ -45,12 +50,19 @@ def healthz(settings: SettingsDep) -> HealthResponse:
 
 
 @router.get("/readyz", response_model=ReadinessResponse)
-def readyz(settings: SettingsDep) -> ReadinessResponse:
-    """Readiness probe. Database wiring arrives in Phase 04."""
+def readyz(settings: SettingsDep, db: DbDep) -> ReadinessResponse:
+    """Readiness probe verifying active database connectivity."""
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database is unavailable.",
+        ) from exc
     return ReadinessResponse(
         status="ready",
         environment=settings.app_env,
-        database_configured=False,
+        database_configured=True,
     )
 
 
@@ -60,7 +72,7 @@ def platform_meta(settings: SettingsDep) -> MetaResponse:
     return MetaResponse(
         app_name=settings.app_name,
         version=settings.app_version,
-        phase="phase-02-baseline",
+        phase="phase-03-zero-trust-security",
         problem_statement="PS 07 - Defect Growth Propagation Analysis in Rails and Welds",
         data_source_mode=settings.data_source_mode,
         advisory_only=settings.advisory_only,

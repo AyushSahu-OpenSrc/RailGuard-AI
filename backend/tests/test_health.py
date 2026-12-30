@@ -1,5 +1,7 @@
 """Baseline tests for health, metadata, headers, and safety invariants."""
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -9,8 +11,16 @@ from app.main import create_app
 
 
 @pytest.fixture()
-def client() -> TestClient:
-    app = create_app(Settings(app_env="test", data_source_mode="synthetic"))
+def client(tmp_path: Path) -> TestClient:
+    db_path = tmp_path / "health_test.db"
+    app = create_app(
+        Settings(
+            app_env="test",
+            data_source_mode="synthetic",
+            database_url=f"sqlite:///{db_path.as_posix()}",
+            secret_key="T" * 48,
+        )
+    )
     return TestClient(app)
 
 
@@ -20,21 +30,23 @@ def test_healthz_returns_ok_and_security_headers(client: TestClient) -> None:
     assert response.json() == {
         "status": "ok",
         "service": "railguard-ai-api",
-        "version": "0.2.0",
+        "version": "0.3.0",
     }
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert response.headers["cache-control"] == "no-store"
+    assert "content-security-policy" in response.headers
+    assert "x-request-id" in response.headers
 
 
-def test_readyz_reports_baseline_state(client: TestClient) -> None:
+def test_readyz_reports_connected_database(client: TestClient) -> None:
     response = client.get("/readyz")
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ready"
     assert body["environment"] == "test"
-    assert body["database_configured"] is False
+    assert body["database_configured"] is True
 
 
 def test_platform_meta_exposes_safety_and_provenance(client: TestClient) -> None:
@@ -52,9 +64,18 @@ def test_advisory_only_cannot_be_disabled() -> None:
         Settings(advisory_only=False)
 
 
-def test_production_hides_openapi_docs() -> None:
-    prod_app = create_app(Settings(app_env="production"))
+def test_production_hides_openapi_docs_and_sets_hsts(tmp_path: Path) -> None:
+    db_path = tmp_path / "prod_test.db"
+    prod_app = create_app(
+        Settings(
+            app_env="production",
+            database_url=f"sqlite:///{db_path.as_posix()}",
+            secret_key="Z" * 48,
+        )
+    )
     prod_client = TestClient(prod_app)
     assert prod_client.get("/docs").status_code == 404
     assert prod_client.get("/openapi.json").status_code == 404
-    assert prod_client.get("/healthz").status_code == 200
+    health = prod_client.get("/healthz")
+    assert health.status_code == 200
+    assert "strict-transport-security" in health.headers

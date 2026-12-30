@@ -1,0 +1,53 @@
+"""SQLAlchemy 2.0 database engine and session management (WAL mode for SQLite)."""
+
+from collections.abc import Generator
+from typing import Any
+
+from sqlalchemy import Engine, create_engine, event
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+
+class Base(DeclarativeBase):
+    """Shared declarative base for RailGuard AI ORM models."""
+
+
+def build_engine(database_url: str) -> Engine:
+    """Create SQLAlchemy engine with safe SQLite defaults when applicable."""
+    connect_args: dict[str, Any] = {}
+    if database_url.startswith("sqlite"):
+        connect_args["check_same_thread"] = False
+
+    engine = create_engine(
+        database_url,
+        connect_args=connect_args,
+        future=True,
+        pool_pre_ping=True,
+    )
+
+    if database_url.startswith("sqlite"):
+
+        @event.listens_for(engine, "connect")
+        def _set_sqlite_pragmas(dbapi_connection: Any, _connection_record: Any) -> None:
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON;")
+            cursor.execute("PRAGMA journal_mode=WAL;")
+            cursor.close()
+
+    return engine
+
+
+def build_session_factory(engine: Engine) -> sessionmaker[Session]:
+    """Create configured sessionmaker bound to an engine."""
+    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+
+
+def init_database(engine: Engine) -> None:
+    """Create Phase 03 security tables if missing (Alembic migrations arrive in Phase 04)."""
+    from app.models import security as _security_models  # noqa: F401
+
+    Base.metadata.create_all(bind=engine)
+
+
+def get_db() -> Generator[Session, None, None]:
+    """Placeholder dependency overridden per app instance in create_app()."""
+    raise RuntimeError("Database dependency was not initialized.")
