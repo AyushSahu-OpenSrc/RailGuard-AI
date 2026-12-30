@@ -28,7 +28,9 @@ set "DATABASE_URL=sqlite:///%ROOT:\=/%/railguard_local_qa.db"
 set "ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173"
 set "VITE_API_BASE_URL=http://127.0.0.1:8000"
 if not defined AUTH_RATE_LIMIT_PER_MINUTE set "AUTH_RATE_LIMIT_PER_MINUTE=120"
-if not defined SECRET_KEY set "SECRET_KEY=RailGuardLocalDevSessionKey_ChangeForProduction_32c"
+if not defined SECRET_KEY (
+  for /f "usebackq delims=" %%K in (`powershell -NoProfile -Command "[Convert]::ToHexString((1..32 | ForEach-Object { Get-Random -Maximum 256 }))"`) do set "SECRET_KEY=%%K"
+)
 
 REM Create Python virtual environment if missing
 if not exist "%ROOT%\backend\.venv\Scripts\python.exe" (

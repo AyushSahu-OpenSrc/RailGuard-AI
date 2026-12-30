@@ -24,6 +24,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from railguard_ml.forecasting import (
     ForecastInputPoint,
+    build_supervised_feature_vector,
     train_and_evaluate_suite,
 )
 
@@ -123,28 +124,13 @@ def _build_temporal_pairs(
             curr = ordered[i]
             nxt = ordered[i + 1]
             assert curr.size_index is not None and nxt.size_index is not None
-            prev_delta = (
-                (curr.size_index - (ordered[i - 1].size_index or curr.size_index)) if i > 0 else 0.0
+            prev_size = ordered[i - 1].size_index if i > 0 else None
+            feats = build_supervised_feature_vector(
+                curr,
+                prev_size,
+                next_exposure=nxt.exposure_index,
+                allow_future_exposure=allow_future_exposure,
             )
-            if (
-                allow_future_exposure
-                and curr.exposure_index is not None
-                and nxt.exposure_index is not None
-            ):
-                d_exp = max(0.0, nxt.exposure_index - curr.exposure_index)
-            else:
-                d_exp = 0.0
-            curr_amp = curr.amplitude_index if curr.amplitude_index is not None else 50.0
-            feats = [
-                float(curr.size_index),
-                float(curr_amp),
-                float(prev_delta),
-                float(d_exp),
-                float(curr.run_sequence),
-                1.0 if curr.zone_label == "WELD_ZONE" else 0.0,
-                1.0 if curr.defect_family == "TRANSVERSE_SIM" else 0.0,
-                1.0 if curr.defect_family == "WELD_INCLUSION_SIM" else 0.0,
-            ]
             out.append(
                 (
                     curr.run_sequence,

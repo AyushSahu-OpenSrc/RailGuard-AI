@@ -55,3 +55,35 @@ def test_reproducible_grouped_split_and_models() -> None:
     assert len(r1.forecasts) == 10
     assert all(f.horizon_runs == 2 for f in r1.forecasts)
     assert all(f.holt_smoothing_forecast is not None for f in r1.forecasts)
+
+
+def test_main_forecasting_pipeline_no_future_exposure_leakage() -> None:
+    """Ensure main forecasting supervised pairs never leak future exposure by default."""
+    from dataclasses import replace
+
+    from railguard_ml.forecasting import _build_supervised_pairs
+
+    base = datetime(2026, 1, 1, tzinfo=UTC)
+    pts = [
+        ForecastInputPoint(
+            obs_id=f"o-{r}",
+            track_key="TRK-A",
+            specimen_id="sp-a",
+            specimen_code="VR-A",
+            division_scope="CR",
+            zone_label="HEAD",
+            defect_family="TRANSVERSE_SIM",
+            run_sequence=r,
+            run_date=base + timedelta(days=30 * r),
+            exposure_index=float(r * 12),
+            size_index=20.0 + r * 4.0,
+            amplitude_index=45.0,
+        )
+        for r in range(1, 6)
+    ]
+    p_base, _, _, _ = _build_supervised_pairs(pts)
+    assert all(feats[3] == 0.0 for _, feats, _ in p_base)
+
+    mutated = [replace(p, exposure_index=9999.0) if p.run_sequence == 5 else p for p in pts]
+    p_mut, _, _, _ = _build_supervised_pairs(mutated)
+    assert [f for _, f, _ in p_base] == [f for _, f, _ in p_mut]

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError, fetchDatasets, fetchTwinSpecimens } from "../api";
 import type { AppView, DatasetBatch, TwinSpecimenItem } from "../types";
 import { AlertBanner, EmptyState, GlassCard, StatusBadge } from "./ui";
-import { fitOls } from "../simulatorMath";
+import { fitOls, simulateScenario } from "../simulatorMath";
 
 interface MaintenanceSimulatorViewProps {
   initialBatchId?: string | null;
@@ -88,81 +88,18 @@ export function MaintenanceSimulatorView({
     [specimens, selectedId],
   );
 
-  // Genuine OLS-based hypothetical projection (NO forced Math.max(0.5, ...) floor!)
+  // Directly reuse tested simulateScenario() — single source of truth shared with Vitest
   const sim = useMemo(() => {
     if (!specimen || specimen.timeline.length < 2) return null;
-    const tl = [...specimen.timeline].sort((a, b) => a.run_sequence - b.run_sequence);
-    const ols = fitOls(tl);
-    if (!ols) return null;
-
-    const last = tl[tl.length - 1]!;
-    const baseSlope = ols.slope;
-    // Damping applies only to positive growth slopes; never inverts a decreasing/stable trend
-    const adjSlope =
-      baseSlope > 0
-        ? baseSlope * trafficFactor * (1 - interventionDamping)
-        : baseSlope;
-
-    const horizon = 6;
-    const tCrit = 1.96; // Approximate 95% / wide planning multiplier for demo OLS band
-    const pts = Array.from({ length: horizon + 1 }, (_, h) => {
-      const targetSeq = last.run_sequence + h;
-      const baseline = Math.max(0, Math.min(100, last.size_index + baseSlope * h));
-      const scenario = Math.max(0, Math.min(100, last.size_index + adjSlope * h));
-      const piHalf = ols.statisticalInterval
-        ? tCrit *
-          ols.residualStd *
-          Math.sqrt(1 + 1 / ols.n + Math.pow(targetSeq - ols.xMean, 2) / ols.sxx)
-        : 2.5 + h * 1.1; // Clearly labeled illustrative range when n < 4
-      return {
-        h,
-        baseline,
-        scenario,
-        low: Math.max(0, scenario - piHalf),
-        high: Math.min(100, scenario + piHalf),
-        scheduled: h > 0 && h % inspectionFreq === 0,
-      };
+    const res = simulateScenario(specimen.timeline, {
+      trafficFactor,
+      inspectionFreq,
+      thresholdIdx,
+      interventionDamping,
+      horizon: 6,
     });
-
-    const alreadyAtThreshold = last.size_index >= thresholdIdx;
-    const baseCross = alreadyAtThreshold
-      ? 0
-      : (pts.find((p) => p.h > 0 && p.baseline >= thresholdIdx)?.h ?? null);
-    const trueCross = alreadyAtThreshold
-      ? 0
-      : (pts.find((p) => p.h > 0 && p.scenario >= thresholdIdx)?.h ?? null);
-
-    // Inspection frequency analysis (does NOT alter underlying defect progression!)
-    const scheduledCycles = pts.filter((p) => p.scheduled).map((p) => `+${p.h}c`);
-    const obsCross =
-      trueCross === null
-        ? null
-        : trueCross === 0
-          ? 0
-          : (pts.find((p) => p.scheduled && p.h >= trueCross)?.h ?? null);
-    const detectionDelay =
-      trueCross !== null && obsCross !== null ? Math.max(0, obsCross - trueCross) : null;
-    const missedChecks =
-      trueCross !== null && obsCross !== null ? Math.max(0, obsCross - trueCross) : 0;
-    const inspectionsPer6 = scheduledCycles.length;
-    const resourcePct = Math.round((inspectionsPer6 / horizon) * 100);
-
-    return {
-      ols,
-      last,
-      baseSlope,
-      adjSlope,
-      pts,
-      alreadyAtThreshold,
-      baseCross,
-      trueCross,
-      scheduledCycles,
-      obsCross,
-      detectionDelay,
-      missedChecks,
-      inspectionsPer6,
-      resourcePct,
-    };
+    if (!res) return null;
+    return { ...res, pts: res.points };
   }, [specimen, trafficFactor, interventionDamping, thresholdIdx, inspectionFreq]);
 
   const prioritizedQueue = useMemo(() => {
