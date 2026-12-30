@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Synthetic railway defect research demonstrator, not an engineering safety tool.">
+<title>RailGuard AI | Research Workspace</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/app.js"></script>
+</head>
+<body>
+<div class="shell">
+<aside>
+<div class="brand"><span class="logo">RG</span><div><strong>RailGuard<span> AI</span></strong><small>Research workspace</small></div></div>
+<nav aria-label="Main navigation">
+<a class="active" href="#overview">Research overview</a>
+<a href="#model">Trend model</a>
+<a href="#validation">Validation report</a>
+<a href="#roadmap">Development roadmap</a>
+</nav>
+<div class="side-bottom"><div class="dot"></div><div><strong>Synthetic data workspace</strong><small>v0.1 · Local demo</small></div></div>
+</aside>
+<main id="overview">
+<header><div><div class="eyebrow">PS 07 / RESEARCH PROTOTYPE</div><h1>Defect analysis workspace</h1><p>Rail and weld modelling demonstration</p></div><div class="state" id="connection"><span></span> Connecting</div></header>
+<div class="notice"><strong>Research demonstration only.</strong> All records are synthetic and dimensionless. No real rail measurements, safety thresholds or operational recommendations are provided.</div>
+<section class="controls"> <label>Virtual specimen<select id="scenario"></select></label><label>Illustrative forecast horizon<select id="horizon"><option value="2">2 samples</option><option value="4" selected>4 samples</option><option value="6">6 samples</option></select></label><button id="run">Run analysis</button><button class="secondary" id="export">Export demo report</button></section>
+<div id="error" role="alert" hidden></div>
+<div class="metrics"><article><small>Demo specimens</small><strong id="count">—</strong><span>Fictional records only</span></article><article><small>Observed samples</small><strong id="samples">—</strong><span>Per selected specimen</span></article><article><small>Forecast samples</small><strong id="ahead">—</strong><span>Illustrative outputs</span></article><article><small>Validation status</small><strong class="small-title">Not validated</strong><span>Engineering review required</span></article></div>
+<section class="main-grid" id="model">
+<article class="panel chart-panel"><div class="panel-heading"><div><h2>Illustrative trend forecast</h2><p id="specimen">Loading virtual specimen...</p></div><span class="tag">MODEL: LINEAR TREND</span></div><div class="chart-area"><canvas id="chart" aria-label="Synthetic observation and trend forecast chart" role="img"></canvas></div><div class="legend"><span><i class="observed"></i> Synthetic observations</span><span><i class="forecast"></i> Toy forecast</span><span><i class="band"></i> Illustrative spread</span></div><p class="footnote">Dimensionless trend index. Shaded spread is illustrative, not a calibrated confidence interval.</p></article>
+<article class="panel"><div class="panel-heading"><div><h2>Review workflow</h2><p>Human review required</p></div></div><ol id="workflow" class="workflow"></ol><label class="review"><input type="checkbox" id="reviewed"> Mark demo reviewed locally</label><p class="footnote">This check records only local display state; it is not an engineering approval.</p></article>
+</section>
+<section class="panel" id="validation"><div class="panel-heading"><div><h2>Model comparison</h2><p>Chronological holdout on artificial samples</p></div><span class="tag warn">SYNTHETIC EVALUATION</span></div><div class="table-wrap"><table><thead><tr><th>Model</th><th>MAE</th><th>RMSE</th><th>Evaluation</th></tr></thead><tbody id="models"></tbody></table></div><p class="footnote" id="evaluation-note">Awaiting analysis.</p></section>
+<section class="panel" id="roadmap"><div class="panel-heading"><div><h2>Development roadmap</h2><p>Foundation demo built; research gates remain open.</p></div></div><div class="roadmap"><div><span class="phase">01–03</span><strong>Requirements & novelty</strong><small>Official specification required</small></div><div><span class="phase">04–06</span><strong>Data & foundation</strong><small>Demo foundation complete; real data pending</small></div><div><span class="phase">07–10</span><strong>Engineering & ML</strong><small>Validated model pending</small></div><div><span class="phase">11–16</span><strong>Agents, validation & proposal</strong><small>Planned, subject to review</small></div></div></section>
+<footer>RailGuard AI · Research demonstrator · Not affiliated with or approved by Indian Railways.</footer>
+</main></div>
+</body></html>
