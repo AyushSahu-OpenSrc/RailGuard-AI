@@ -276,6 +276,55 @@ def run_sensitivity_experiments(
     # 5. Chronological temporal holdout (earliest sequences -> latest sequence)
     temporal_metrics, temp_train_n, temp_test_n = _run_temporal_holdout(points, random_seed)
 
+    # 6. Rolling-origin chronological backtesting (zero future target leakage)
+    pairs_all, _, _, _ = _build_supervised_pairs(points)
+    all_seqs = sorted({int(f[4]) for _, f, _ in pairs_all})
+    rolling_origin: list[dict[str, Any]] = []
+    for cutoff in all_seqs[2:]:
+        tr = [(f, y) for _, f, y in pairs_all if int(f[4]) < cutoff]
+        te = [(f, y) for _, f, y in pairs_all if int(f[4]) == cutoff]
+        if len(tr) < 8 or len(te) < 4:
+            continue
+        x_tr = np.array([f for f, _ in tr], dtype=float)
+        y_tr = np.array([y for _, y in tr], dtype=float)
+        x_te = np.array([f for f, _ in te], dtype=float)
+        y_te = np.array([y for _, y in te], dtype=float)
+        lr = LinearRegression().fit(x_tr, y_tr)
+        lr_rmse = float(math.sqrt(mean_squared_error(y_te, lr.predict(x_te))))
+        base_rmse = float(math.sqrt(mean_squared_error(y_te, x_te[:, 0])))
+        rolling_origin.append(
+            {
+                "cutoff_sequence": cutoff,
+                "train_pairs": len(tr),
+                "test_pairs": len(te),
+                "persistence_rmse": round(base_rmse, 4),
+                "linear_regression_rmse": round(lr_rmse, 4),
+                "winner": "NAIVE_PERSISTENCE" if base_rmse <= lr_rmse else "LINEAR_REGRESSION",
+            }
+        )
+
+    # 7. Sparse history sweep (keep only last k observations per track)
+    sparse_sweep: list[SensitivityPoint] = []
+    for k in (3, 4, 5):
+        by_t: dict[str, list[ForecastInputPoint]] = defaultdict(list)
+        for p in points:
+            if not p.is_duplicate_flag:
+                by_t[p.track_key].append(p)
+        kept: list[ForecastInputPoint] = []
+        for plist in by_t.values():
+            ordered = sorted(plist, key=lambda x: x.run_sequence)
+            kept.extend(ordered[-k:])
+        sparse_sweep.append(
+            _evaluate_perturbed(
+                kept,
+                condition="sparse_history_k",
+                level_label=f"Last {k} cycles",
+                level_value=float(k),
+                seed=random_seed,
+                repeated_splits=repeated_splits,
+            )
+        )
+
     # Track irregular intervals summary
     by_track: dict[str, list[int]] = defaultdict(list)
     for p in points:
@@ -308,6 +357,8 @@ def run_sensitivity_experiments(
             "test_pairs": temp_test_n,
             "models": [asdict(m) for m in temporal_metrics],
         },
+        "rolling_origin_backtest": rolling_origin,
+        "sparse_history_sweep": [asdict(x) for x in sparse_sweep],
         "disclaimer": (
             "Computed strictly on dimensionless synthetic fixtures. "
             "No real-world railway validation or certified Remaining Service Life (RSL)."

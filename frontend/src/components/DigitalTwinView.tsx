@@ -341,8 +341,10 @@ export function DigitalTwinView({
 
   useEffect(() => {
     if (!batchId) return;
+    let cancelled = false;
     fetchTwinSpecimens(batchId)
       .then((res) => {
+        if (cancelled) return;
         setSpecimens(res.specimens);
         setAssumptions(res.assumptions ?? []);
         const match = initialSpecimenId
@@ -360,9 +362,14 @@ export function DigitalTwinView({
           setSelectedId("");
         }
       })
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : "Could not load virtual specimens."),
-      );
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof ApiError ? err.message : "Could not load virtual specimens.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [batchId, initialSpecimenId, initialStepIdx]);
 
   const specimen = useMemo(

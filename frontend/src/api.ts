@@ -902,6 +902,15 @@ export interface SensitivityReport {
       inference_ms: number;
     }[];
   };
+  rolling_origin_backtest?: {
+    cutoff_sequence: number;
+    train_pairs: number;
+    test_pairs: number;
+    persistence_rmse: number;
+    linear_regression_rmse: number;
+    winner: string;
+  }[];
+  sparse_history_sweep?: SensitivityPoint[];
   disclaimer: string;
 }
 

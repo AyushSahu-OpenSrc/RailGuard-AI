@@ -1087,7 +1087,12 @@ export function App() {
               {activeView === "simulator" && user.permissions.includes("analysis:read") && (
                 <MaintenanceSimulatorView
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
+                  initialSpecimenId={selectedTwinSpecimenId}
                   onBatchChange={(bid) => syncSelectedBatch(bid, null)}
+                  onSpecimenChange={(specId, specCode) => {
+                    setSelectedTwinSpecimenId(specId);
+                    setSelectedSpecimenCode(specCode);
+                  }}
                   onNavigate={(view) => setActiveView(view)}
                 />
               )}
