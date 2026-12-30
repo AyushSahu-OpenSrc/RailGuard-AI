@@ -126,6 +126,9 @@ def create_synthetic_dataset(
         missing_value_count=payload.missing_value_count,
         duplicate_record_count=payload.duplicate_record_count,
         created_by_user_id=user.id,
+        experiment_tier=payload.experiment_tier,
+        noise_scale=payload.noise_scale,
+        inconsistency_rate=payload.inconsistency_rate,
     )
     append_audit_event(
         db,

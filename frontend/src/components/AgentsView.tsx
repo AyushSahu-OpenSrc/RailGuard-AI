@@ -89,13 +89,17 @@ export function AgentsView({ user }: AgentsViewProps) {
       <GlassCard>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <StatusBadge tone="blue">DETERMINISTIC LOCAL MODE · ZERO EXTERNAL LLM CALLS</StatusBadge>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge tone="blue">DETERMINISTIC RULE-BASED WORKFLOW</StatusBadge>
+              <StatusBadge tone="lavender">NO LLM · 0 PAID APIS</StatusBadge>
+            </div>
             <h2 className="mt-2 text-lg font-bold text-rg-ink">
               Bounded 7-Agent Research Orchestration
             </h2>
             <p className="mt-1 text-xs text-rg-muted">
-              Read-only research-support agents with strict tool scopes, grounded DB citations, and
-              mandatory human approval gates. No autonomous railway control or maintenance actions.
+              Deterministic read-only research agents with structured DB evidence citations,
+              cross-module conflict reconciliation, and mandatory human approval gates — distinct
+              from LLM-based agents, with zero external API calls and zero autonomous railway control.
             </p>
           </div>
           {workflows.length > 0 && (
@@ -181,26 +185,43 @@ export function AgentsView({ user }: AgentsViewProps) {
             </div>
 
             <ol className="mt-4 space-y-2.5">
-              {active.steps.map((s) => (
-                <li
-                  key={s.step_order}
-                  className="rounded-2xl border border-slate-200/70 bg-white/85 p-3.5 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-rg-blue/70 text-[10px] font-bold text-blue-900">
-                        {s.step_order}
-                      </span>
-                      <span className="font-bold text-rg-ink">{s.agent_name}</span>
-                      <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-rg-muted">
-                        {s.tool_scope}
-                      </code>
+              {active.steps.map((s) => {
+                const refs = Array.isArray(s.output_json?.evidence_refs)
+                  ? (s.output_json.evidence_refs as string[])
+                  : [];
+                return (
+                  <li
+                    key={s.step_order}
+                    className="rounded-2xl border border-slate-200/70 bg-white/85 p-3.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-rg-blue/70 text-[10px] font-bold text-blue-900">
+                          {s.step_order}
+                        </span>
+                        <span className="font-bold text-rg-ink">{s.agent_name}</span>
+                        <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-rg-muted">
+                          {s.tool_scope}
+                        </code>
+                      </div>
+                      <StatusBadge tone={STEP_TONE[s.status] ?? "slate"}>{s.status}</StatusBadge>
                     </div>
-                    <StatusBadge tone={STEP_TONE[s.status] ?? "slate"}>{s.status}</StatusBadge>
-                  </div>
-                  <p className="mt-1.5 text-rg-muted">{s.output_summary}</p>
-                </li>
-              ))}
+                    <p className="mt-1.5 text-rg-muted">{s.output_summary}</p>
+                    {refs.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {refs.map((r, rIdx) => (
+                          <span
+                            key={rIdx}
+                            className="rounded-md border border-rg-blue/70 bg-rg-blue-soft/60 px-1.5 py-0.5 font-mono text-[10px] text-blue-900"
+                          >
+                            ref:{r}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           </GlassCard>
 

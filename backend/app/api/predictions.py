@@ -39,6 +39,7 @@ class TrainForecastRequest(BaseModel):
     division_scope: str | None = Field(default=None, max_length=16)
     random_seed: int = Field(default=42, ge=1, le=999999)
     horizon_runs: int = Field(default=1, ge=1, le=4)
+    repeated_splits: int = Field(default=5, ge=1, le=10)
 
 
 def _allowed_divisions(user: User) -> set[str] | None:
@@ -139,6 +140,7 @@ def train_forecast_models(
         input_pts,
         random_seed=payload.random_seed,
         horizon_runs=payload.horizon_runs,
+        repeated_splits=payload.repeated_splits,
     )
 
     model_code = f"MDL-{uuid.uuid4().hex[:8].upper()}"
@@ -146,7 +148,7 @@ def train_forecast_models(
     mv = ModelVersion(
         model_code=model_code,
         algorithm_name=suite.best_model_name or "INSUFFICIENT_DATA",
-        version_tag="0.10.0",
+        version_tag="0.11.0",
         training_batch_id=batch.id,
         data_source_type=batch.data_source_type,
         validated_for_field_use=False,
@@ -154,6 +156,10 @@ def train_forecast_models(
             "status": suite.status,
             "random_seed": suite.random_seed,
             "horizon_runs": suite.horizon_runs,
+            "repeated_splits": suite.repeated_splits,
+            "selection_protocol": suite.selection_protocol,
+            "test_leader_name": suite.test_leader_name,
+            "val_vs_test_winner_match": suite.val_vs_test_winner_match,
             "total_step_pairs": suite.total_step_pairs,
             "train_pairs": suite.train_pairs,
             "val_pairs": suite.val_pairs,
@@ -165,6 +171,7 @@ def train_forecast_models(
             "xgboost_note": suite.xgboost_note,
             "best_model_name": suite.best_model_name,
             "models": [asdict(m) for m in suite.models],
+            "split_summaries": [asdict(s) for s in suite.split_summaries],
             "batch_code": batch.batch_code,
             "division_scope": req_div or "ALL",
             "forecasts_preview": [asdict(f) for f in suite.forecasts],

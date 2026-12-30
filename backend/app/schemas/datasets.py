@@ -12,10 +12,13 @@ class GenerateSyntheticRequest(BaseModel):
     name: str = Field(min_length=3, max_length=120)
     random_seed: int = Field(default=202607, ge=0, le=2_147_483_647)
     division_scopes: list[str] = Field(min_length=1, max_length=7)
-    specimen_count: int = Field(default=8, ge=2, le=40)
-    run_count: int = Field(default=4, ge=2, le=12)
-    missing_value_count: int = Field(default=2, ge=0, le=20)
-    duplicate_record_count: int = Field(default=2, ge=0, le=15)
+    experiment_tier: Literal["SMALL", "MEDIUM", "LARGE", "CUSTOM"] = "CUSTOM"
+    specimen_count: int = Field(default=8, ge=2, le=60)
+    run_count: int = Field(default=4, ge=2, le=15)
+    missing_value_count: int = Field(default=2, ge=0, le=40)
+    duplicate_record_count: int = Field(default=2, ge=0, le=30)
+    noise_scale: float = Field(default=1.0, ge=0.0, le=4.0)
+    inconsistency_rate: float = Field(default=0.05, ge=0.0, le=0.4)
 
 
 class DataQualitySummary(BaseModel):

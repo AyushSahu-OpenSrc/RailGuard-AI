@@ -28,13 +28,45 @@ export function DatasetsView({ user, onOpenHistory }: DatasetsViewProps) {
   const isAdmin = user.permissions.includes("admin:users:write");
 
   // Generator form state
-  const [name, setName] = useState("Synthetic Longitudinal Fixture");
+  const [tier, setTier] = useState<"SMALL" | "MEDIUM" | "LARGE" | "CUSTOM">("SMALL");
+  const [name, setName] = useState("Synthetic Longitudinal Fixture (Small)");
   const [seed, setSeed] = useState(202607);
   const [selectedDivs, setSelectedDivs] = useState<string[]>(["NR", "CR"]);
   const [specimenCount, setSpecimenCount] = useState(8);
   const [runCount, setRunCount] = useState(4);
   const [missingCount, setMissingCount] = useState(3);
   const [dupCount, setDupCount] = useState(2);
+  const [noiseScale, setNoiseScale] = useState(1.0);
+  const [inconsistencyRate, setInconsistencyRate] = useState(0.05);
+
+  function applyPreset(preset: "SMALL" | "MEDIUM" | "LARGE") {
+    setTier(preset);
+    if (preset === "SMALL") {
+      setName("Synthetic Longitudinal Fixture (Small)");
+      setSpecimenCount(8);
+      setRunCount(4);
+      setMissingCount(2);
+      setDupCount(2);
+      setNoiseScale(1.0);
+      setInconsistencyRate(0.05);
+    } else if (preset === "MEDIUM") {
+      setName("Synthetic Longitudinal Fixture (Medium)");
+      setSpecimenCount(20);
+      setRunCount(6);
+      setMissingCount(6);
+      setDupCount(4);
+      setNoiseScale(1.25);
+      setInconsistencyRate(0.1);
+    } else {
+      setName("Synthetic Longitudinal Fixture (Large)");
+      setSpecimenCount(40);
+      setRunCount(8);
+      setMissingCount(14);
+      setDupCount(8);
+      setNoiseScale(1.5);
+      setInconsistencyRate(0.15);
+    }
+  }
 
   const loadBatches = useCallback(async () => {
     setLoading(true);
@@ -88,10 +120,13 @@ export function DatasetsView({ user, onOpenHistory }: DatasetsViewProps) {
         name: name.trim(),
         random_seed: seed,
         division_scopes: selectedDivs,
+        experiment_tier: tier,
         specimen_count: specimenCount,
         run_count: runCount,
         missing_value_count: missingCount,
         duplicate_record_count: dupCount,
+        noise_scale: noiseScale,
+        inconsistency_rate: inconsistencyRate,
       });
       setNotice(
         `Generated synthetic batch ${created.batch_code} (${created.record_count} observations, seed ${created.random_seed}).`,
@@ -163,6 +198,28 @@ export function DatasetsView({ user, onOpenHistory }: DatasetsViewProps) {
             </span>
           </div>
 
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-600">Experiment Scale:</span>
+            {(["SMALL", "MEDIUM", "LARGE"] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => applyPreset(p)}
+                className={`rounded-xl border px-3 py-1 text-xs font-semibold transition ${
+                  tier === p
+                    ? "border-rg-primary bg-rg-blue-soft text-rg-primary"
+                    : "border-slate-200 bg-white/85 text-slate-600 hover:border-rg-blue"
+                }`}
+              >
+                {p === "SMALL"
+                  ? "Small (8×4)"
+                  : p === "MEDIUM"
+                    ? "Medium (20×6)"
+                    : "Large (40×8)"}
+              </button>
+            ))}
+          </div>
+
           <form onSubmit={handleGenerate} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="sm:col-span-2">
               <label htmlFor="gen-name" className="mb-1 block text-xs font-semibold text-slate-700">
@@ -203,9 +260,12 @@ export function DatasetsView({ user, onOpenHistory }: DatasetsViewProps) {
                 id="gen-specimens"
                 type="number"
                 min={2}
-                max={40}
+                max={60}
                 value={specimenCount}
-                onChange={(e) => setSpecimenCount(Number(e.target.value))}
+                onChange={(e) => {
+                  setTier("CUSTOM");
+                  setSpecimenCount(Number(e.target.value));
+                }}
                 className="rg-input tabular-nums"
                 required
               />
@@ -219,9 +279,12 @@ export function DatasetsView({ user, onOpenHistory }: DatasetsViewProps) {
                 id="gen-runs"
                 type="number"
                 min={2}
-                max={12}
+                max={15}
                 value={runCount}
-                onChange={(e) => setRunCount(Number(e.target.value))}
+                onChange={(e) => {
+                  setTier("CUSTOM");
+                  setRunCount(Number(e.target.value));
+                }}
                 className="rg-input tabular-nums"
                 required
               />
@@ -235,9 +298,12 @@ export function DatasetsView({ user, onOpenHistory }: DatasetsViewProps) {
                 id="gen-missing"
                 type="number"
                 min={0}
-                max={20}
+                max={40}
                 value={missingCount}
-                onChange={(e) => setMissingCount(Number(e.target.value))}
+                onChange={(e) => {
+                  setTier("CUSTOM");
+                  setMissingCount(Number(e.target.value));
+                }}
                 className="rg-input tabular-nums"
                 required
               />
@@ -251,11 +317,52 @@ export function DatasetsView({ user, onOpenHistory }: DatasetsViewProps) {
                 id="gen-dups"
                 type="number"
                 min={0}
-                max={15}
+                max={30}
                 value={dupCount}
-                onChange={(e) => setDupCount(Number(e.target.value))}
+                onChange={(e) => {
+                  setTier("CUSTOM");
+                  setDupCount(Number(e.target.value));
+                }}
                 className="rg-input tabular-nums"
                 required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="gen-noise" className="mb-1 block text-xs font-semibold text-slate-700">
+                Noise Scale (0–4×)
+              </label>
+              <input
+                id="gen-noise"
+                type="number"
+                step={0.25}
+                min={0}
+                max={4}
+                value={noiseScale}
+                onChange={(e) => {
+                  setTier("CUSTOM");
+                  setNoiseScale(Number(e.target.value));
+                }}
+                className="rg-input tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="gen-inconsist" className="mb-1 block text-xs font-semibold text-slate-700">
+                Zone Drift Rate (0–0.4)
+              </label>
+              <input
+                id="gen-inconsist"
+                type="number"
+                step={0.05}
+                min={0}
+                max={0.4}
+                value={inconsistencyRate}
+                onChange={(e) => {
+                  setTier("CUSTOM");
+                  setInconsistencyRate(Number(e.target.value));
+                }}
+                className="rg-input tabular-nums"
               />
             </div>
 

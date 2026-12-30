@@ -29,11 +29,18 @@ from app.models.research import (
     ResearchSpecimen,
 )
 
-GENERATOR_VERSION = "0.4.0"
-SCHEMA_VERSION = "1.0.0"
+GENERATOR_VERSION = "0.5.0"
+SCHEMA_VERSION = "1.1.0"
 
 _SPECIMEN_TYPES = ("PLAIN_RAIL_VIRTUAL", "AT_WELD_VIRTUAL", "FB_WELD_VIRTUAL")
 _ZONES = ("HEAD", "WEB", "FOOT", "WELD_ZONE")
+_PATTERN_PROFILES = (
+    "LINEAR_STEADY",
+    "ACCELERATING_QUADRATIC",
+    "STEP_JUMP",
+    "PLATEAU_STABLE",
+    "NOISY_VOLATILE",
+)
 _DEFECT_FAMILIES = (
     "TRANSVERSE_SIM",
     "LONGITUDINAL_SIM",
@@ -81,12 +88,17 @@ def generate_synthetic_batch(
     missing_value_count: int,
     duplicate_record_count: int,
     created_by_user_id: str | None,
+    experiment_tier: str = "CUSTOM",
+    noise_scale: float = 1.0,
+    inconsistency_rate: float = 0.05,
 ) -> DatasetBatch:
-    """Create a deterministic synthetic USFD batch with controlled QA anomalies."""
+    """Create a deterministic synthetic USFD batch with diverse growth patterns & QA issues."""
     rng = random.Random(random_seed)  # noqa: S311 - non-crypto seeded research fixture generator
     short_tag = uuid.uuid4().hex[:6].upper()
     batch_code = f"SYN-{random_seed}-{short_tag}"
     normalized_divs = sorted({d.strip().upper() for d in division_scopes if d.strip()})
+    pattern_counts: dict[str, int] = {p: 0 for p in _PATTERN_PROFILES}
+    inconsistent_zone_count = 0
 
     batch = DatasetBatch(
         batch_code=batch_code,
@@ -97,10 +109,13 @@ def generate_synthetic_batch(
         random_seed=random_seed,
         division_scopes=normalized_divs,
         parameters_json={
+            "experiment_tier": experiment_tier,
             "specimen_count": specimen_count,
             "run_count": run_count,
             "missing_value_count": missing_value_count,
             "duplicate_record_count": duplicate_record_count,
+            "noise_scale": round(noise_scale, 3),
+            "inconsistency_rate": round(inconsistency_rate, 3),
             "units": "dimensionless_demo_indices_only",
         },
         quality_summary_json={},
@@ -113,11 +128,14 @@ def generate_synthetic_batch(
 
     base_date = datetime(2025, 1, 15, 8, 0, tzinfo=UTC)
 
-    # 1. Virtual research specimens
+    # 1. Virtual research specimens with diverse fictional observation patterns
     specimens: list[ResearchSpecimen] = []
+    specimen_patterns: dict[str, str] = {}
     for idx in range(specimen_count):
         div = normalized_divs[idx % len(normalized_divs)]
         sp_type = _SPECIMEN_TYPES[idx % len(_SPECIMEN_TYPES)]
+        pattern = _PATTERN_PROFILES[idx % len(_PATTERN_PROFILES)]
+        pattern_counts[pattern] += 1
         chainage_base = round(100.0 + idx * 12.5 + rng.uniform(-1.2, 1.2), 3)
         specimen = ResearchSpecimen(
             specimen_code=f"VR-{short_tag}-{div}-{idx + 1:03d}",
@@ -131,9 +149,12 @@ def generate_synthetic_batch(
             metadata_json={
                 "virtual": True,
                 "synthetic_seed": random_seed,
+                "pattern_profile": pattern,
+                "experiment_tier": experiment_tier,
                 "note": "Fictional specimen for software/research testing only.",
             },
         )
+        specimen_patterns[specimen.specimen_code] = pattern
         specimens.append(specimen)
         db.add(specimen)
     db.flush()
@@ -166,8 +187,9 @@ def generate_synthetic_batch(
     snapshots: list[HistoricalInspectionRecord] = []
 
     for sp_idx, specimen in enumerate(specimens):
-        initial_size = round(rng.uniform(12.0, 38.0), 2)
-        growth_per_run = round(rng.uniform(3.5, 11.5), 2)
+        pattern = specimen_patterns[specimen.specimen_code]
+        initial_size = round(rng.uniform(12.0, 34.0), 2)
+        growth_per_run = round(rng.uniform(3.2, 9.8), 2)
         zone = "WELD_ZONE" if "WELD" in specimen.specimen_type else rng.choice(_ZONES[:3])
         family = (
             "WELD_INCLUSION_SIM"
@@ -175,15 +197,39 @@ def generate_synthetic_batch(
             else rng.choice(_DEFECT_FAMILIES)
         )
         defect_uid = f"TD-{short_tag}-{sp_idx + 1:03d}"
+        jump_seq = max(2, run_count // 2 + 1)
 
         for run in runs_by_div[specimen.division_scope]:
-            noise = rng.uniform(-1.8, 2.4)
-            drift = rng.uniform(-0.35, 0.35)
-            size_val = round(
-                max(1.0, min(98.0, initial_size + (run.run_sequence - 1) * growth_per_run + noise)),
+            t = float(run.run_sequence - 1)
+            base_noise = rng.uniform(-1.8, 2.2) * noise_scale
+            if pattern == "LINEAR_STEADY":
+                raw_size = initial_size + t * growth_per_run + base_noise
+            elif pattern == "ACCELERATING_QUADRATIC":
+                raw_size = initial_size + t * (growth_per_run * 0.6) + (t * t) * 1.65 + base_noise
+            elif pattern == "STEP_JUMP":
+                jump = rng.uniform(12.0, 20.0) if run.run_sequence >= jump_seq else 0.0
+                raw_size = initial_size + t * (growth_per_run * 0.55) + jump + base_noise
+            elif pattern == "PLATEAU_STABLE":
+                raw_size = initial_size + t * 0.45 + rng.uniform(-1.5, 1.5) * noise_scale
+            else:  # NOISY_VOLATILE
+                raw_size = (
+                    initial_size + t * (growth_per_run * 0.8) + rng.uniform(-5.8, 6.2) * noise_scale
+                )
+
+            inconsistent_zone = run.run_sequence > 1 and rng.random() < inconsistency_rate
+            obs_zone = zone
+            if inconsistent_zone:
+                alt_zones = [z for z in _ZONES if z != zone]
+                obs_zone = rng.choice(alt_zones)
+                inconsistent_zone_count += 1
+
+            drift_scale = 0.35 + (1.1 if inconsistent_zone else 0.0)
+            drift = rng.uniform(-drift_scale, drift_scale)
+            size_val = round(max(1.0, min(98.0, raw_size)), 2)
+            amp_val = round(
+                max(5.0, min(99.0, 20.0 + size_val * 0.72 + rng.uniform(-4.0, 4.0) * noise_scale)),
                 2,
             )
-            amp_val = round(max(5.0, min(99.0, 20.0 + size_val * 0.72 + rng.uniform(-4.0, 4.0))), 2)
             chainage_obs = round(specimen.chainage_index + drift, 3)
             obs_code = f"OBS-{short_tag}-{sp_idx + 1:03d}-R{run.run_sequence:02d}"
 
@@ -191,8 +237,10 @@ def generate_synthetic_batch(
                 "obs_code": obs_code,
                 "specimen_code": specimen.specimen_code,
                 "run_code": run.run_code,
+                "pattern_profile": pattern,
                 "chainage_index": chainage_obs,
-                "zone_label": zone,
+                "zone_label": obs_zone,
+                "simulated_zone_inconsistency": inconsistent_zone,
                 "defect_family": family,
                 "size_index": size_val,
                 "amplitude_index": amp_val,
@@ -209,7 +257,7 @@ def generate_synthetic_batch(
                 track_defect_uid=defect_uid,
                 division_scope=specimen.division_scope,
                 chainage_index=chainage_obs,
-                zone_label=zone,
+                zone_label=obs_zone,
                 defect_family=family,
                 severity_label=_demo_severity(size_val),
                 size_index=size_val,
@@ -332,6 +380,11 @@ def generate_synthetic_batch(
     completeness_pct = round((complete / total_obs) * 100.0, 2) if total_obs else 0.0
 
     batch.record_count = total_obs
+    batch.parameters_json = {
+        **(batch.parameters_json or {}),
+        "pattern_counts": pattern_counts,
+        "simulated_zone_inconsistencies": inconsistent_zone_count,
+    }
     batch.quality_summary_json = {
         "total_observations": total_obs,
         "complete_observations": complete,
@@ -339,6 +392,7 @@ def generate_synthetic_batch(
         "missing_amplitude_count": missing_amp,
         "unlinked_specimen_count": unlinked,
         "duplicate_candidate_count": duplicates,
+        "simulated_zone_inconsistencies": inconsistent_zone_count,
         "historical_snapshots_count": len(snapshots),
         "completeness_pct": completeness_pct,
         "issues_present": (missing_size + missing_amp + unlinked + duplicates) > 0,

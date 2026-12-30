@@ -299,10 +299,13 @@ export async function generateSyntheticDataset(payload: {
   name: string;
   random_seed: number;
   division_scopes: string[];
+  experiment_tier?: "SMALL" | "MEDIUM" | "LARGE" | "CUSTOM";
   specimen_count: number;
   run_count: number;
   missing_value_count: number;
   duplicate_record_count: number;
+  noise_scale?: number;
+  inconsistency_rate?: number;
 }): Promise<DatasetBatch> {
   return apiRequest<DatasetBatch>("/api/v1/datasets/generate-synthetic", {
     method: "POST",
@@ -731,6 +734,7 @@ export async function trainForecastModels(payload: {
   division_scope?: string | null;
   random_seed: number;
   horizon_runs: number;
+  repeated_splits?: number;
 }): Promise<ModelVersionItem> {
   return apiRequest<ModelVersionItem>("/api/v1/predictions/train", {
     method: "POST",

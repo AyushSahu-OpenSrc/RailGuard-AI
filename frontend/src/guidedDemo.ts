@@ -182,6 +182,7 @@ export async function ensureGuidedDemoReady(
       dataset_batch_id: batch.id,
       random_seed: 42,
       horizon_runs: 1,
+      repeated_splits: 5,
     }).catch(() => null);
   }
 

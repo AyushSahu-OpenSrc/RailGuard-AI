@@ -3,6 +3,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  ErrorBar,
   Legend,
   ResponsiveContainer,
   Tooltip,
@@ -29,6 +30,7 @@ export function PredictionsView() {
   const [batchId, setBatchId] = useState("");
   const [seed, setSeed] = useState(42);
   const [horizon, setHorizon] = useState(1);
+  const [repeats, setRepeats] = useState(5);
   const [models, setModels] = useState<ModelVersionItem[]>([]);
   const [active, setActive] = useState<ModelVersionItem | null>(null);
   const [chartMode, setChartMode] = useState<"chart" | "table">("chart");
@@ -59,6 +61,7 @@ export function PredictionsView() {
         dataset_batch_id: batchId,
         random_seed: seed,
         horizon_runs: horizon,
+        repeated_splits: repeats,
       });
       setActive(res);
       setModels((prev) => [res, ...prev]);
@@ -124,7 +127,7 @@ export function PredictionsView() {
           )}
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="block lg:col-span-2">
             <span className="text-[11px] font-semibold text-rg-muted">Dataset Batch</span>
             <select
@@ -161,6 +164,19 @@ export function PredictionsView() {
               <option value={1}>+1 Cycle</option>
               <option value={2}>+2 Cycles</option>
               <option value={3}>+3 Cycles</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-[11px] font-semibold text-rg-muted">Repeated Splits</span>
+            <select
+              value={repeats}
+              onChange={(e) => setRepeats(Number(e.target.value))}
+              className="rg-input mt-1"
+            >
+              <option value={1}>1 split (single)</option>
+              <option value={3}>3 seeded splits</option>
+              <option value={5}>5 seeded splits</option>
+              <option value={10}>10 seeded splits</option>
             </select>
           </label>
         </div>
@@ -208,22 +224,34 @@ export function PredictionsView() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <KpiTile
-              label="Evaluation Status"
-              value={active.metrics_json.status}
+              label="Evaluation Protocol"
+              value={`${active.metrics_json.repeated_splits ?? 1}× Asset-Grouped`}
               tone={active.metrics_json.status === "COMPLETED" ? "mint" : "amber"}
-              caption={`${active.metrics_json.total_step_pairs} step pairs (${active.metrics_json.train_pairs}/${active.metrics_json.val_pairs}/${active.metrics_json.test_pairs})`}
+              caption={`${active.metrics_json.unique_tracks} tracks · ${active.metrics_json.total_step_pairs} pairs (${active.metrics_json.train_pairs}/${active.metrics_json.val_pairs}/${active.metrics_json.test_pairs})`}
             />
             <KpiTile
-              label="Best Val Model"
+              label="Validation-Selected"
               value={active.algorithm_name.replace(/_/g, " ")}
               tone="blue"
-              caption="validated_for_field_use = false"
+              caption={
+                active.metrics_json.val_vs_test_winner_match === false
+                  ? `Test leader: ${active.metrics_json.test_leader_name ?? "—"} (no test peeking)`
+                  : "Matches independent test leader"
+              }
             />
             <KpiTile
-              label="Held-out Test RMSE"
-              value={bestModelRow ? bestModelRow.test_rmse.toFixed(2) : "—"}
+              label="Mean Test RMSE (±σ)"
+              value={
+                bestModelRow
+                  ? `${bestModelRow.test_rmse.toFixed(2)}${bestModelRow.test_rmse_std ? ` ± ${bestModelRow.test_rmse_std.toFixed(2)}` : ""}`
+                  : "—"
+              }
               tone="lavender"
-              caption={bestModelRow ? `Test MAE ${bestModelRow.test_mae.toFixed(2)} idx` : "—"}
+              caption={
+                bestModelRow
+                  ? `Mean MAE ${bestModelRow.test_mae.toFixed(2)} · vs Baseline ${bestModelRow.vs_baseline_rmse_pct.toFixed(1)}%`
+                  : "—"
+              }
             />
             <KpiTile
               label="90% Interval Coverage"
@@ -236,7 +264,11 @@ export function PredictionsView() {
             />
           </div>
 
-          <AlertBanner tone="info">{active.metrics_json.xgboost_note}</AlertBanner>
+          <AlertBanner tone="info">
+            {active.metrics_json.xgboost_note} · Selection strictly uses validation RMSE mean (
+            {active.metrics_json.selection_protocol ?? "validation_only"}); independent test splits are
+            preserved solely for final reporting.
+          </AlertBanner>
 
           <TabBar<PredTab>
             ariaLabel="Prediction sections"
@@ -288,8 +320,12 @@ export function PredictionsView() {
                       <YAxis tick={{ fontSize: 11, fill: "#475569" }} />
                       <Tooltip />
                       <Legend verticalAlign="top" height={28} />
-                      <Bar dataKey="val_rmse" name="Validation RMSE" fill="#93C5FD" radius={[6, 6, 0, 0]} isAnimationActive={false} />
-                      <Bar dataKey="test_rmse" name="Test RMSE" fill="#C4B5FD" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                      <Bar dataKey="val_rmse" name="Validation RMSE (μ ± σ)" fill="#93C5FD" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                        <ErrorBar dataKey="val_rmse_std" width={4} strokeWidth={1.5} stroke="#1E40AF" />
+                      </Bar>
+                      <Bar dataKey="test_rmse" name="Test RMSE (μ ± σ)" fill="#C4B5FD" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                        <ErrorBar dataKey="test_rmse_std" width={4} strokeWidth={1.5} stroke="#5B21B6" />
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -299,11 +335,11 @@ export function PredictionsView() {
                     <thead>
                       <tr className="border-b border-slate-200 text-[11px] uppercase text-rg-muted">
                         <th className="py-2 pr-2">Model</th>
-                        <th className="py-2 pr-2 text-right">Val MAE</th>
-                        <th className="py-2 pr-2 text-right">Val RMSE</th>
-                        <th className="py-2 pr-2 text-right">Test MAE</th>
-                        <th className="py-2 pr-2 text-right">Test RMSE</th>
+                        <th className="py-2 pr-2 text-right">Val RMSE (μ±σ)</th>
+                        <th className="py-2 pr-2 text-right">Test MAE (μ±σ)</th>
+                        <th className="py-2 pr-2 text-right">Test RMSE (μ±σ)</th>
                         <th className="py-2 pr-2 text-right">Test R²</th>
+                        <th className="py-2 pr-2 text-right">90% Cov.</th>
                         <th className="py-2 text-right">vs Baseline</th>
                       </tr>
                     </thead>
@@ -311,16 +347,59 @@ export function PredictionsView() {
                       {evalRows.map((r) => (
                         <tr key={r.model_name}>
                           <td className="py-2.5 pr-2 font-semibold text-rg-ink">{r.model_name}</td>
-                          <td className="py-2.5 pr-2 text-right font-mono">{r.val_mae.toFixed(3)}</td>
-                          <td className="py-2.5 pr-2 text-right font-mono">{r.val_rmse.toFixed(3)}</td>
-                          <td className="py-2.5 pr-2 text-right font-mono">{r.test_mae.toFixed(3)}</td>
-                          <td className="py-2.5 pr-2 text-right font-mono">{r.test_rmse.toFixed(3)}</td>
+                          <td className="py-2.5 pr-2 text-right font-mono">
+                            {r.val_rmse.toFixed(3)}
+                            {r.val_rmse_std ? ` ± ${r.val_rmse_std.toFixed(2)}` : ""}
+                          </td>
+                          <td className="py-2.5 pr-2 text-right font-mono">
+                            {r.test_mae.toFixed(3)}
+                            {r.test_mae_std ? ` ± ${r.test_mae_std.toFixed(2)}` : ""}
+                          </td>
+                          <td className="py-2.5 pr-2 text-right font-mono">
+                            {r.test_rmse.toFixed(3)}
+                            {r.test_rmse_std ? ` ± ${r.test_rmse_std.toFixed(2)}` : ""}
+                          </td>
                           <td className="py-2.5 pr-2 text-right font-mono">{r.test_r2.toFixed(3)}</td>
+                          <td className="py-2.5 pr-2 text-right font-mono">{r.coverage_90_pct}%</td>
                           <td className="py-2.5 text-right font-mono">{r.vs_baseline_rmse_pct.toFixed(1)}%</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+
+              {(active.metrics_json.split_summaries?.length ?? 0) > 1 && (
+                <div className="mt-5 border-t border-slate-100 pt-4">
+                  <h4 className="text-xs font-bold text-rg-ink">
+                    Per-Split Reproducibility Log ({active.metrics_json.split_summaries?.length} Asset-Grouped Repeats)
+                  </h4>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full min-w-[540px] text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-slate-200 uppercase text-rg-muted">
+                          <th className="py-1.5 pr-2">Repeat</th>
+                          <th className="py-1.5 pr-2">Seed</th>
+                          <th className="py-1.5 pr-2">Pairs (Tr/Va/Te)</th>
+                          <th className="py-1.5 pr-2">Val Selected</th>
+                          <th className="py-1.5">Test Leader</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-mono">
+                        {active.metrics_json.split_summaries?.map((s) => (
+                          <tr key={s.repeat_index}>
+                            <td className="py-1.5 pr-2">#{s.repeat_index}</td>
+                            <td className="py-1.5 pr-2">{s.split_seed}</td>
+                            <td className="py-1.5 pr-2">
+                              {s.train_pairs}/{s.val_pairs}/{s.test_pairs}
+                            </td>
+                            <td className="py-1.5 pr-2 text-rg-primary">{s.val_winner}</td>
+                            <td className="py-1.5">{s.test_leader}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </GlassCard>

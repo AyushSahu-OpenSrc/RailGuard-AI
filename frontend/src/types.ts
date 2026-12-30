@@ -123,6 +123,24 @@ export interface ModelEvalMetric {
   interval_half_width_90: number;
   coverage_90_pct: number;
   explainability: Record<string, number>;
+  val_rmse_std?: number;
+  test_rmse_std?: number;
+  test_mae_std?: number;
+  test_r2_std?: number;
+  coverage_90_std?: number;
+  n_repeats?: number;
+}
+
+export interface SplitSummaryItem {
+  repeat_index: number;
+  split_seed: number;
+  train_pairs: number;
+  val_pairs: number;
+  test_pairs: number;
+  val_winner: string;
+  test_leader: string;
+  model_val_rmse: Record<string, number>;
+  model_test_rmse: Record<string, number>;
 }
 
 export interface TrackForecastItem {
@@ -154,6 +172,10 @@ export interface ModelVersionItem {
     status: string;
     random_seed: number;
     horizon_runs: number;
+    repeated_splits?: number;
+    selection_protocol?: string;
+    test_leader_name?: string | null;
+    val_vs_test_winner_match?: boolean;
     total_step_pairs: number;
     train_pairs: number;
     val_pairs: number;
@@ -167,6 +189,7 @@ export interface ModelVersionItem {
     batch_code?: string;
     division_scope?: string;
     models: ModelEvalMetric[];
+    split_summaries?: SplitSummaryItem[];
     forecasts_preview: TrackForecastItem[];
   };
   disclaimer: string;
@@ -219,6 +242,8 @@ export interface AgentWorkflowItem {
   dataset_batch_id: string;
   division_scope: string;
   provider_mode: string;
+  llm_used?: boolean;
+  external_api_calls?: number;
   objective: string;
   approval_status: string;
   summary_markdown: string;

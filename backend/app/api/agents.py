@@ -73,6 +73,8 @@ def _serialize_workflow(db: DbDep, wf: AgentWorkflowRun) -> dict[str, Any]:
         "dataset_batch_id": wf.dataset_batch_id,
         "division_scope": wf.division_scope,
         "provider_mode": wf.provider_mode,
+        "llm_used": False,
+        "external_api_calls": 0,
         "objective": wf.objective,
         "approval_status": wf.approval_status,
         "summary_markdown": wf.summary_markdown,
@@ -94,8 +96,8 @@ def _serialize_workflow(db: DbDep, wf: AgentWorkflowRun) -> dict[str, Any]:
             for s in steps
         ],
         "disclaimer": (
-            "DETERMINISTIC LOCAL ADVISORY AGENTS ONLY: Read-only research tools; "
-            "no external LLM call, no autonomous railway control. "
+            "DETERMINISTIC RULE-BASED ADVISORY WORKFLOW (NO LLM / NO PAID API): "
+            "Read-only research tools; no autonomous railway control. "
             f"{SYNTHETIC_DISCLAIMER}"
         ),
     }
@@ -198,10 +200,105 @@ def run_agent_workflow(
     if latest_model:
         citations.append({"type": "model_version", "code": latest_model.model_code})
 
-    # Synthesize grounded markdown report (no fake LLM phrasing)
+    # Cross-module deterministic conflict reconciliation
+    conflicts: list[dict[str, str]] = []
+    review_items: list[dict[str, str]] = []
+
+    if dup_cnt or miss_cnt:
+        conflicts.append(
+            {
+                "code": "QA_EXCLUSION_GAP",
+                "severity": "MEDIUM",
+                "summary": (
+                    f"{miss_cnt} missing-value and {dup_cnt} duplicate-flagged rows exist in "
+                    f"{batch.batch_code}; downstream ML excludes flagged rows rather than imputing."
+                ),
+                "evidence_ref": batch.batch_code,
+            }
+        )
+        review_items.append(
+            {
+                "priority": "HIGH",
+                "action": "Inspect flagged missing/duplicate observations in Dataset Quality.",
+                "evidence_ref": batch.batch_code,
+            }
+        )
+
+    if latest_model and model_metrics.get("val_vs_test_winner_match") is False:
+        conflicts.append(
+            {
+                "code": "VAL_TEST_RANK_DIVERGENCE",
+                "severity": "MEDIUM",
+                "summary": (
+                    f"Validation-selected model ({latest_model.algorithm_name}) differs from "
+                    f"held-out test leader ({model_metrics.get('test_leader_name')}) — expected "
+                    "small-sample variance; do not re-select on test data."
+                ),
+                "evidence_ref": latest_model.model_code,
+            }
+        )
+        review_items.append(
+            {
+                "priority": "MEDIUM",
+                "action": "Run Medium/Large synthetic experiment with >=5 repeated splits.",
+                "evidence_ref": latest_model.model_code,
+            }
+        )
+
+    comp_summary = (latest_comp.summary_json or {}) if latest_comp else {}
+    ambig_cnt = int(comp_summary.get("ambiguous_count", 0) or 0)
+    unmatched_cnt = int(comp_summary.get("missing_count", 0) or 0) + int(
+        comp_summary.get("new_count", 0) or 0
+    )
+    if latest_comp and (ambig_cnt > 0 or unmatched_cnt > 0):
+        conflicts.append(
+            {
+                "code": "MATCHING_AMBIGUITY",
+                "severity": "HIGH" if ambig_cnt > 0 else "LOW",
+                "summary": (
+                    f"Comparison {latest_comp.comparison_code} flagged {ambig_cnt} ambiguous "
+                    f"and {unmatched_cnt} new/missing pairs requiring human adjudication."
+                ),
+                "evidence_ref": latest_comp.comparison_code,
+            }
+        )
+        review_items.append(
+            {
+                "priority": "HIGH" if ambig_cnt > 0 else "LOW",
+                "action": "Adjudicate ambiguous matches in Run Comparison queue.",
+                "evidence_ref": latest_comp.comparison_code,
+            }
+        )
+
+    accel_cnt = int(trend_summary.get("accelerating_tracks", 0) or 0)
+    if accel_cnt > 0:
+        review_items.append(
+            {
+                "priority": "HIGH",
+                "action": (
+                    f"Review {accel_cnt} synthetic accelerating track(s) in Trend Analysis "
+                    "and 3D Digital Twin."
+                ),
+                "evidence_ref": latest_trend.analysis_code if latest_trend else batch.batch_code,
+            }
+        )
+
+    if not review_items:
+        review_items.append(
+            {
+                "priority": "LOW",
+                "action": "Confirm synthetic provenance and approve advisory dossier.",
+                "evidence_ref": wf_code,
+            }
+        )
+
+    # Synthesize grounded markdown report (explicitly deterministic, non-LLM)
     md_lines = [
-        f"### RailGuard AI Advisory Research Dossier (`{wf_code}`)",
-        "- **Provider:** `deterministic_local` (zero external LLM call; grounded DB facts only)",
+        f"### RailGuard AI Deterministic Advisory Dossier (`{wf_code}`)",
+        (
+            "- **Engine:** `deterministic_local` rule-based synthesis "
+            "(`llm_used=False`, `0` paid APIs)"
+        ),
         (
             f"- **Batch:** `{batch.batch_code}` "
             f"({len(specs)} virtual specimens, {len(obs)} observations)"
@@ -209,14 +306,14 @@ def run_agent_workflow(
         f"- **Data Quality:** {miss_cnt} missing-value row(s), {dup_cnt} duplicate-flagged row(s)",
         "- **Comparisons:** "
         + (
-            f"`{latest_comp.comparison_code}` ({latest_comp.algorithm})"
+            f"`{latest_comp.comparison_code}` ({latest_comp.algorithm}, ambig={ambig_cnt})"
             if latest_comp
             else "None executed yet"
         ),
         "- **Trend Analysis:** "
         + (
             f"`{latest_trend.analysis_code}` — "
-            f"{trend_summary.get('accelerating_tracks', 0)} accelerating, "
+            f"{accel_cnt} accelerating, "
             f"{trend_summary.get('total_change_events', 0)} change events"
             if latest_trend
             else "None executed yet"
@@ -224,17 +321,24 @@ def run_agent_workflow(
         "- **ML Forecast Model:** "
         + (
             f"`{latest_model.model_code}` ({latest_model.algorithm_name}, "
+            f"repeats={model_metrics.get('repeated_splits', 1)}, "
             f"status={model_metrics.get('status')}, validated_for_field_use=False)"
             if latest_model
             else "None trained yet"
         ),
+        f"- **Conflict Reconciliation:** {len(conflicts)} cross-module tension(s) identified",
+        *[
+            f"  - [{c['severity']}] `{c['code']}` ({c['evidence_ref']}): {c['summary']}"
+            for c in conflicts
+        ],
         (
-            f"- **Human Review Gate:** {len(pending_reviews)} "
-            "pending record(s) awaiting qualified reviewer."
+            f"- **Human Review Summary:** {len(review_items)} action item(s); "
+            f"{len(pending_reviews)} DB review(s) pending."
         ),
+        *[f"  - ({r['priority']}) {r['action']} [`{r['evidence_ref']}`]" for r in review_items],
         "",
         (
-            "> **ADVISORY ONLY:** Synthetic demonstration workflow. "
+            "> **ADVISORY ONLY (NON-LLM):** Deterministic research workflow. "
             "Requires human engineering approval."
         ),
     ]
@@ -261,7 +365,18 @@ def run_agent_workflow(
             "WARNING" if (dup_cnt or miss_cnt) else "COMPLETED",
             f"Inspected {len(obs)} synthetic rows across {len(specs)} virtual specimens; "
             f"flagged {miss_cnt} missing-value and {dup_cnt} duplicate-candidate rows.",
-            {"observations": len(obs), "missing_rows": miss_cnt, "duplicate_rows": dup_cnt},
+            {
+                "observations": len(obs),
+                "missing_rows": miss_cnt,
+                "duplicate_rows": dup_cnt,
+                "evidence_refs": [batch.batch_code],
+                "structured_findings": [
+                    {
+                        "code": "QA_COMPLETENESS",
+                        "detail": f"{len(obs) - miss_cnt - dup_cnt}/{len(obs)} clean observations",
+                    }
+                ],
+            },
         ),
         (
             "Historical Comparison Agent",
@@ -269,64 +384,119 @@ def run_agent_workflow(
             "COMPLETED" if latest_comp else "SKIPPED",
             (
                 f"Reviewed {latest_comp.comparison_code} ({latest_comp.algorithm}) with "
-                f"summary={latest_comp.summary_json}."
+                f"ambiguous={ambig_cnt}, summary={latest_comp.summary_json}."
                 if latest_comp
                 else "No comparison run found for this batch yet."
             ),
-            {"comparison_code": latest_comp.comparison_code if latest_comp else None},
+            {
+                "comparison_code": latest_comp.comparison_code if latest_comp else None,
+                "evidence_refs": [latest_comp.comparison_code] if latest_comp else [],
+                "structured_findings": [
+                    {
+                        "code": "SPATIAL_LINKAGE",
+                        "detail": (
+                            f"Algorithm={latest_comp.algorithm}, ambiguous={ambig_cnt}"
+                            if latest_comp
+                            else "Awaiting comparison run"
+                        ),
+                    }
+                ],
+            },
         ),
         (
             "Prediction Analysis Agent",
             "read:model_versions,predictions",
             "COMPLETED" if latest_model else "SKIPPED",
             (
-                f"Reviewed {latest_model.model_code} (best={latest_model.algorithm_name}, "
+                f"Reviewed {latest_model.model_code} (val-selected={latest_model.algorithm_name}, "
+                f"repeats={model_metrics.get('repeated_splits', 1)}, "
                 f"status={model_metrics.get('status')}, field_validated=False)."
                 if latest_model
                 else "No trained Phase 10 model found for this batch yet."
             ),
-            {"model_code": latest_model.model_code if latest_model else None},
+            {
+                "model_code": latest_model.model_code if latest_model else None,
+                "evidence_refs": [latest_model.model_code] if latest_model else [],
+                "structured_findings": [
+                    {
+                        "code": "VALIDATION_SELECTION",
+                        "detail": (
+                            f"Best val={latest_model.algorithm_name}; "
+                            f"test_leader={model_metrics.get('test_leader_name')}"
+                            if latest_model
+                            else "No model trained yet"
+                        ),
+                    }
+                ],
+            },
         ),
         (
             "Digital Twin Research Agent",
             "read:specimens,zones",
             "COMPLETED",
             f"Mapped {len(specs)} virtual rail/weld specimens across zones {zones}.",
-            {"specimen_count": len(specs), "zones": zones},
+            {
+                "specimen_count": len(specs),
+                "zones": zones,
+                "evidence_refs": [s.specimen_code for s in specs[:4]],
+                "structured_findings": [
+                    {"code": "TWIN_COVERAGE", "detail": f"{len(specs)} virtual specimens mapped"}
+                ],
+            },
         ),
         (
             "Uncertainty Assessment Agent",
             "read:trends,model_intervals",
             "WARNING"
-            if (trend_summary.get("insufficient_data_tracks", 0) or not latest_model)
+            if (
+                trend_summary.get("insufficient_data_tracks", 0)
+                or not latest_model
+                or model_metrics.get("val_vs_test_winner_match") is False
+            )
             else "COMPLETED",
             (
                 "Insufficient-history trend tracks: "
                 f"{trend_summary.get('insufficient_data_tracks', 0)}; "
-                "model validation status: strictly unvalidated synthetic demo."
+                f"val/test agreement={model_metrics.get('val_vs_test_winner_match')}; "
+                "validation status: strictly unvalidated synthetic demo."
             ),
             {
                 "insufficient_data_tracks": trend_summary.get("insufficient_data_tracks", 0),
                 "has_conformal_intervals": latest_model is not None,
+                "val_vs_test_winner_match": model_metrics.get("val_vs_test_winner_match"),
+                "evidence_refs": [
+                    c["code"] for c in citations if c["type"] in ("trend_run", "model_version")
+                ],
             },
         ),
         (
             "Human Review Coordination Agent",
             "read:human_reviews",
-            "WARNING" if pending_reviews else "COMPLETED",
-            f"Gate active (AWAITING_HUMAN_APPROVAL). {len(pending_reviews)} item(s) in queue; "
-            "no autonomous maintenance or control action permitted.",
-            {"pending_reviews": len(pending_reviews), "autonomous_action_blocked": True},
+            "WARNING" if (pending_reviews or conflicts) else "COMPLETED",
+            f"Reconciled {len(conflicts)} cross-module conflict(s) and prioritized "
+            f"{len(review_items)} human review item(s); {len(pending_reviews)} DB item(s) pending.",
+            {
+                "pending_reviews": len(pending_reviews),
+                "autonomous_action_blocked": True,
+                "conflicts": conflicts,
+                "human_review_summary": review_items,
+                "evidence_refs": [c["evidence_ref"] for c in conflicts] or [wf_code],
+            },
         ),
         (
             "Technical Reporting Agent",
             "write:agent_dossier_draft",
             "COMPLETED",
             (
-                f"Generated grounded advisory dossier {wf_code} "
-                f"with {len(citations)} traceable citation(s)."
+                f"Generated deterministic non-LLM dossier {wf_code} "
+                f"with {len(citations)} citation(s) and {len(conflicts)} reconciled note(s)."
             ),
-            {"citation_count": len(citations), "provider_mode": "deterministic_local"},
+            {
+                "citation_count": len(citations),
+                "provider_mode": "deterministic_local",
+                "llm_used": False,
+                "evidence_refs": [c["code"] for c in citations],
+            },
         ),
     ]
 
