@@ -38,7 +38,9 @@ import { LocationHierarchyView } from "./components/LocationHierarchyView";
 import { SecurityOverview } from "./components/SecurityOverview";
 import { StatusBadge } from "./components/ui";
 import { ensureGuidedDemoReady, GUIDED_WORKFLOW_STEPS } from "./guidedDemo";
-import type { ApiMeta, AppView, UserProfile } from "./types";
+import { JudgeDemoMode } from "./components/JudgeDemoMode";
+import { fetchDashboardSummary } from "./api";
+import type { ApiMeta, AppView, DashboardSummary, UserProfile } from "./types";
 
 const ComparisonDashboardView = lazy(() =>
   import("./components/ComparisonDashboardView").then((m) => ({
@@ -217,9 +219,28 @@ export function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [guidedStepIdx, setGuidedStepIdx] = useState<number | null>(null);
+  const [judgeOpen, setJudgeOpen] = useState(false);
+  const [judgeStepIdx, setJudgeStepIdx] = useState(0);
+  const [judgeSummary, setJudgeSummary] = useState<DashboardSummary | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
   const [demoProgress, setDemoProgress] = useState<string | null>(null);
   const headerActionsRef = useRef<HTMLDivElement>(null);
+
+  const syncSelectedBatch = useCallback(
+    (nextBatchId: string | null, nextBatchCode: string | null = null) => {
+      const current = selectedBatchId ?? selectedTwinBatchId;
+      if (nextBatchId !== current) {
+        setSelectedTwinSpecimenId(null);
+        setSelectedSpecimenCode(null);
+        setSelectedBatchCode(nextBatchCode);
+      } else if (nextBatchCode !== null) {
+        setSelectedBatchCode(nextBatchCode);
+      }
+      setSelectedBatchId(nextBatchId);
+      setSelectedTwinBatchId(nextBatchId);
+    },
+    [selectedBatchId, selectedTwinBatchId],
+  );
 
   const handleStartGuidedDemo = useCallback(async () => {
     if (!user) return;
@@ -272,11 +293,30 @@ export function App() {
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
+  const handleOpenJudgeMode = useCallback(async () => {
+    setJudgeOpen(true);
+    setJudgeStepIdx(0);
+    setGuidedStepIdx(null);
+    if (user && !judgeSummary) {
+      fetchDashboardSummary().then(setJudgeSummary).catch(() => null);
+    }
+    if (user && !selectedBatchId && !selectedTwinBatchId) {
+      try {
+        const res = await ensureGuidedDemoReady(user, () => {});
+        syncSelectedBatch(res.batchId, res.batchCode);
+      } catch {
+        // Non-blocking: Judge Mode still walks through live pages
+      }
+    }
+  }, [user, judgeSummary, selectedBatchId, selectedTwinBatchId, syncSelectedBatch]);
+
   const handleSignedOut = useCallback(() => {
     clearClientCsrf();
     setUser(null);
     setActiveView("overview");
     setGuidedStepIdx(null);
+    setJudgeOpen(false);
+    setJudgeStepIdx(0);
     setDemoProgress(null);
     setDrawerOpen(false);
     setNotifOpen(false);
@@ -865,10 +905,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedTwinSpecimenId(null);
-                    setSelectedTwinBatchId(null);
-                    setSelectedSpecimenCode(null);
-                    setSelectedBatchId(null);
+                    syncSelectedBatch(null, null);
                   }}
                   className="text-xs font-semibold text-rg-primary hover:underline"
                 >
@@ -935,19 +972,18 @@ export function App() {
                 user={user}
                 onNavigate={(view) => setActiveView(view)}
                 onSelectSpecimenForTwin={(specimenId, batchId, specimenCode) => {
+                  syncSelectedBatch(batchId, null);
                   setSelectedTwinSpecimenId(specimenId);
-                  setSelectedTwinBatchId(batchId);
-                  setSelectedBatchId(batchId);
                   if (specimenCode) setSelectedSpecimenCode(specimenCode);
                   setActiveView("digital_twin");
                 }}
                 onSyncSpecimen={(specimenId, batchId, specimenCode) => {
+                  syncSelectedBatch(batchId, null);
                   setSelectedTwinSpecimenId(specimenId);
-                  setSelectedTwinBatchId(batchId);
-                  setSelectedBatchId(batchId);
                   setSelectedSpecimenCode(specimenCode);
                 }}
                 onStartGuidedDemo={handleStartGuidedDemo}
+                onOpenJudgeMode={() => void handleOpenJudgeMode()}
                 demoBusy={demoBusy}
                 demoProgress={demoProgress}
               />
@@ -968,7 +1004,7 @@ export function App() {
               <HistoricalImportView
                 user={user}
                 onBatchCommitted={(batchId) => {
-                  setSelectedBatchId(batchId);
+                  syncSelectedBatch(batchId, null);
                   setActiveView("history");
                 }}
               />
@@ -984,14 +1020,7 @@ export function App() {
                 <ComparisonDashboardView
                   user={user}
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
-                  onBatchChange={(bid) => {
-                    if (bid !== (selectedBatchId ?? selectedTwinBatchId)) {
-                      setSelectedTwinSpecimenId(null);
-                      setSelectedSpecimenCode(null);
-                    }
-                    setSelectedBatchId(bid);
-                    setSelectedTwinBatchId(bid);
-                  }}
+                  onBatchChange={(bid) => syncSelectedBatch(bid, null)}
                 />
               )}
               {activeView === "trends" && user.permissions.includes("analysis:read") && (
@@ -999,41 +1028,20 @@ export function App() {
                   user={user}
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
                   initialSpecimenCode={selectedSpecimenCode}
-                  onBatchChange={(bid) => {
-                    if (bid !== (selectedBatchId ?? selectedTwinBatchId)) {
-                      setSelectedTwinSpecimenId(null);
-                      setSelectedSpecimenCode(null);
-                    }
-                    setSelectedBatchId(bid);
-                    setSelectedTwinBatchId(bid);
-                  }}
+                  onBatchChange={(bid) => syncSelectedBatch(bid, null)}
                 />
               )}
               {activeView === "predictions" && user.permissions.includes("analysis:read") && (
                 <PredictionsView
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
-                  onBatchChange={(bid) => {
-                    if (bid !== (selectedBatchId ?? selectedTwinBatchId)) {
-                      setSelectedTwinSpecimenId(null);
-                      setSelectedSpecimenCode(null);
-                    }
-                    setSelectedBatchId(bid);
-                    setSelectedTwinBatchId(bid);
-                  }}
+                  onBatchChange={(bid) => syncSelectedBatch(bid, null)}
                 />
               )}
               {activeView === "digital_twin" && user.permissions.includes("analysis:read") && (
                 <DigitalTwinView
                   initialSpecimenId={selectedTwinSpecimenId}
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
-                  onBatchChange={(bid) => {
-                    if (bid !== (selectedBatchId ?? selectedTwinBatchId)) {
-                      setSelectedTwinSpecimenId(null);
-                      setSelectedSpecimenCode(null);
-                    }
-                    setSelectedBatchId(bid);
-                    setSelectedTwinBatchId(bid);
-                  }}
+                  onBatchChange={(bid) => syncSelectedBatch(bid, null)}
                   onNavigate={(view) => setActiveView(view)}
                 />
               )}
@@ -1041,21 +1049,14 @@ export function App() {
                 <AgentsView
                   user={user}
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
-                  onBatchChange={(bid) => {
-                    if (bid !== (selectedBatchId ?? selectedTwinBatchId)) {
-                      setSelectedTwinSpecimenId(null);
-                      setSelectedSpecimenCode(null);
-                    }
-                    setSelectedBatchId(bid);
-                    setSelectedTwinBatchId(bid);
-                  }}
+                  onBatchChange={(bid) => syncSelectedBatch(bid, null)}
                 />
               )}
               {activeView === "reports" && user.permissions.includes("analysis:read") && (
                 <ReportsView
                   user={user}
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
-                  initialSearch={selectedBatchCode}
+                  initialSearch={selectedBatchId || selectedTwinBatchId ? "" : selectedBatchCode}
                 />
               )}
               {activeView === "help_demo" && (
@@ -1072,7 +1073,7 @@ export function App() {
               <DatasetsView
                 user={user}
                 onOpenHistory={(batchId) => {
-                  setSelectedBatchId(batchId);
+                  syncSelectedBatch(batchId, null);
                   setActiveView("history");
                 }}
               />
@@ -1080,10 +1081,7 @@ export function App() {
             {activeView === "history" && user.permissions.includes("analysis:read") && (
               <InspectionHistoryView
                 initialBatchId={selectedBatchId ?? selectedTwinBatchId}
-                onBatchChange={(bid) => {
-                  setSelectedBatchId(bid);
-                  setSelectedTwinBatchId(bid);
-                }}
+                onBatchChange={(bid) => syncSelectedBatch(bid, null)}
               />
             )}
             {activeView === "account" && (
@@ -1102,6 +1100,16 @@ export function App() {
           </main>
         </div>
       </div>
+      <JudgeDemoMode
+        open={judgeOpen}
+        stepIdx={judgeStepIdx}
+        onStepChange={setJudgeStepIdx}
+        onClose={() => setJudgeOpen(false)}
+        onNavigate={(view) => setActiveView(view)}
+        summary={judgeSummary}
+        activeBatchId={selectedBatchId ?? selectedTwinBatchId}
+        activeBatchCode={selectedBatchCode}
+      />
     </div>
   );
 }

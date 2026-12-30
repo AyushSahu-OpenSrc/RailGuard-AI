@@ -373,6 +373,8 @@ export function AgentsView({
                     <button
                       key={s.step_order}
                       type="button"
+                      data-agent-node={s.agent_name}
+                      data-agent-status={s.status}
                       onClick={() => setSelectedStep(s.step_order)}
                       style={{
                         left: `${st.x}px`,

@@ -264,7 +264,7 @@ export function PredictionsView({
               }
             />
             <KpiTile
-              label="Mean Test RMSE (±σ)"
+              label="Mean Test RMSE (± std)"
               value={
                 bestModelRow
                   ? `${bestModelRow.test_rmse.toFixed(2)}${bestModelRow.test_rmse_std ? ` ± ${bestModelRow.test_rmse_std.toFixed(2)}` : ""}`

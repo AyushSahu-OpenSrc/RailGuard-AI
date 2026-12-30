@@ -1,0 +1,166 @@
+{
+  "executed_at": "2026-12-30T17:30:27.766Z",
+  "total_checks": 12,
+  "passed_checks": 12,
+  "navPerf": {
+    "ttfbMs": 11,
+    "domContentLoadedMs": 128,
+    "loadEventMs": 129
+  },
+  "heapMb": 57.51,
+  "selectedModelCode": "MDL-F1BE3E12",
+  "selectedWorkflowCode": "AGT-7EB06CAA",
+  "agentNodes": [
+    {
+      "name": "Data Validation Agent",
+      "status": "WARNING"
+    },
+    {
+      "name": "Historical Comparison Agent",
+      "status": "COMPLETED"
+    },
+    {
+      "name": "Prediction Analysis Agent",
+      "status": "COMPLETED"
+    },
+    {
+      "name": "Digital Twin Research Agent",
+      "status": "COMPLETED"
+    },
+    {
+      "name": "Uncertainty Assessment Agent",
+      "status": "COMPLETED"
+    },
+    {
+      "name": "Human Review Coordination Agent",
+      "status": "WARNING"
+    },
+    {
+      "name": "Technical Reporting Agent",
+      "status": "COMPLETED"
+    }
+  ],
+  "judgeSteps": [
+    {
+      "step": 1,
+      "indicator": "1 / 10",
+      "heading": "Research & Zero Trust Overview"
+    },
+    {
+      "step": 2,
+      "indicator": "2 / 10",
+      "heading": "Dataset Management & Provenance"
+    },
+    {
+      "step": 3,
+      "indicator": "3 / 10",
+      "heading": "Synthetic USFD Inspection History"
+    },
+    {
+      "step": 4,
+      "indicator": "4 / 10",
+      "heading": "Run-on-Run Comparison & Matching"
+    },
+    {
+      "step": 5,
+      "indicator": "5 / 10",
+      "heading": "Defect Growth Trends & Change Detection"
+    },
+    {
+      "step": 6,
+      "indicator": "6 / 10",
+      "heading": "AI/ML Research Prediction Engine"
+    },
+    {
+      "step": 7,
+      "indicator": "7 / 10",
+      "heading": "Interactive Virtual Rail & Weld Digital Twin"
+    },
+    {
+      "step": 8,
+      "indicator": "8 / 10",
+      "heading": "Bounded Agentic AI Orchestration"
+    },
+    {
+      "step": 9,
+      "indicator": "9 / 10",
+      "heading": "Research Reports & Human Review Console"
+    },
+    {
+      "step": 10,
+      "indicator": "10 / 10",
+      "heading": "Help, Documentation & Guided Demo"
+    }
+  ],
+  "pdfCheckDetail": {
+    "filename": "MDL-F1BE3E12_model.pdf",
+    "pdfSizeBytes": 52723,
+    "hasBatch": true,
+    "hasModel": true,
+    "hasWorkflow": true,
+    "noSkipped": true
+  },
+  "checks": {
+    "landingShowsReact18": true,
+    "judgeAll10StepsVerified": true,
+    "dualSynced3dViewportsOk": true,
+    "batchSwitchClearsStaleOk": true,
+    "mlRmseLabelFixed": true,
+    "modelCardOk": true,
+    "sevenDistinctAgentsNonSkipped": true,
+    "reportsNoStaleSearchWithBatchId": true,
+    "pdfTextVerified": true,
+    "guidedAll10": true,
+    "noConsoleErrors": true,
+    "noOverflowAcross5Viewports": true
+  },
+  "vps": [
+    {
+      "label": "1920",
+      "scrollWidth": 1920,
+      "innerWidth": 1920,
+      "overflow": false,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "1440",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflow": false,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "1366",
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": false,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "768",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "390",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflow": false,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    }
+  ],
+  "errors": [],
+  "expectedAuthProbeErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "failedRequests": [],
+  "overflowIssues": []
+}

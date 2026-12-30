@@ -4,7 +4,6 @@ import { ApiError, checkAbacScope, fetchDashboardSummary, fetchDivisions } from 
 import { GUIDED_WORKFLOW_STEPS } from "../guidedDemo";
 import type { AppView, DashboardSummary, ScopeCheckResponse, UserProfile } from "../types";
 import { SyntheticNetworkMap } from "./SyntheticNetworkMap";
-import { JudgeDemoMode } from "./JudgeDemoMode";
 import { AlertBanner, GlassCard, KpiTile, StatusBadge } from "./ui";
 
 const CommandCenterCharts = lazy(() =>
@@ -17,6 +16,7 @@ interface SecurityOverviewProps {
   onSelectSpecimenForTwin?: (specimenId: string, batchId: string, specimenCode?: string) => void;
   onSyncSpecimen?: (specimenId: string, batchId: string, specimenCode: string) => void;
   onStartGuidedDemo?: () => Promise<void> | void;
+  onOpenJudgeMode?: () => void;
   demoBusy?: boolean;
   demoProgress?: string | null;
 }
@@ -42,6 +42,7 @@ export function SecurityOverview({
   onSelectSpecimenForTwin,
   onSyncSpecimen,
   onStartGuidedDemo,
+  onOpenJudgeMode,
   demoBusy = false,
   demoProgress = null,
 }: SecurityOverviewProps) {
@@ -55,7 +56,6 @@ export function SecurityOverview({
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [securityOpen, setSecurityOpen] = useState(!canAnalyze);
-  const [judgeOpen, setJudgeOpen] = useState(false);
 
   const loadSummary = useCallback(() => {
     fetchDashboardSummary()
@@ -158,7 +158,7 @@ export function SecurityOverview({
                 <>
                   <button
                     type="button"
-                    onClick={() => setJudgeOpen(true)}
+                    onClick={() => onOpenJudgeMode?.()}
                     className="rg-btn-secondary flex-1 whitespace-nowrap !border-rg-lavender !bg-rg-lavender-soft/80 !px-3.5 !py-2 !text-xs !text-rg-lavender-accent hover:!bg-rg-lavender"
                   >
                     Judge Mode
@@ -514,15 +514,6 @@ export function SecurityOverview({
           </div>
         )}
       </GlassCard>
-
-      {onNavigate && (
-        <JudgeDemoMode
-          open={judgeOpen}
-          onClose={() => setJudgeOpen(false)}
-          onNavigate={onNavigate}
-          summary={summary}
-        />
-      )}
     </div>
   );
 }

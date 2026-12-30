@@ -71,7 +71,7 @@ const HOW_IT_WORKS = [
 ];
 
 const TECH_STACK = [
-  "React 19 + TypeScript",
+  "React 18 + TypeScript",
   "Vite + Tailwind CSS",
   "Three.js WebGL",
   "Recharts Analytics",

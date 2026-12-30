@@ -42,6 +42,9 @@ export function ReportsView({
 
   useEffect(() => {
     setBatchFilter(initialBatchId ?? "ALL");
+    if (initialBatchId) {
+      setSearch("");
+    }
   }, [initialBatchId]);
   const [items, setItems] = useState<ReportCatalogItem[]>([]);
   const [reviews, setReviews] = useState<HumanReviewItem[]>([]);
@@ -54,6 +57,7 @@ export function ReportsView({
     try {
       const res = await fetchReportCatalog({
         report_type: typeFilter,
+        // Never combine an outdated text search with an explicit batch_id filter automatically
         search,
         batch_id: batchFilter,
       });
