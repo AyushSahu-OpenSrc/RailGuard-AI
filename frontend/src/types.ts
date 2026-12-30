@@ -93,11 +93,99 @@ export interface AuditVerifyResponse {
 
 export type AppView =
   | "overview"
+  | "hierarchy"
+  | "assets"
   | "datasets"
   | "history"
   | "account"
   | "admin_users"
   | "admin_audit";
+
+export interface TrackLocation {
+  id: string;
+  location_code: string;
+  parent_id: string | null;
+  hierarchy_level: "ZONE" | "DIVISION" | "SECTION" | "BLOCK";
+  division_scope: string;
+  name: string;
+  track_line: string;
+  sensitivity_tag: string;
+  is_restricted: boolean;
+  required_clearance: number;
+  is_archived: boolean;
+  data_source_type: string;
+  asset_count: number;
+  created_at: string;
+}
+
+export interface LocationTreeNode extends TrackLocation {
+  children: LocationTreeNode[];
+}
+
+export interface AssetSummary {
+  id: string;
+  asset_code: string;
+  location_id: string;
+  location_code: string;
+  location_name: string;
+  division_scope: string;
+  asset_class: "PLAIN_RAIL" | "AT_WELD" | "FB_WELD" | "SWITCH_CROSSING_VIRTUAL";
+  rail_side: "LH" | "RH" | "BOTH";
+  chainage_index: number;
+  profile_label: string;
+  lifecycle_status: "ACTIVE" | "MONITORED" | "SCHEDULED_REPLACEMENT" | "REPLACED" | "ARCHIVED";
+  verification_status: "UNVERIFIED" | "PENDING_REVIEW" | "ENGINEER_VERIFIED";
+  is_restricted: boolean;
+  required_clearance: number;
+  linked_specimen_id: string | null;
+  data_source_type: string;
+  archived_at: string | null;
+  updated_at: string;
+}
+
+export interface AssetListResponse {
+  items: AssetSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+  summary_counts: {
+    total: number;
+    active: number;
+    monitored: number;
+    verified: number;
+  };
+}
+
+export interface AssetMaintenanceEvent {
+  id: string;
+  asset_id: string;
+  event_type: string;
+  event_date: string;
+  summary: string;
+  recorded_by_user_id: string | null;
+  data_source_type: string;
+}
+
+export interface LinkedObservationSummary {
+  id: string;
+  obs_code: string;
+  run_sequence: number | null;
+  severity_label: string;
+  size_index: number | null;
+  amplitude_index: number | null;
+  has_missing_data_flag: boolean;
+  is_duplicate_flag: boolean;
+}
+
+export interface AssetProfile extends AssetSummary {
+  notes: string;
+  installed_at: string;
+  created_at: string;
+  location_breadcrumb: string[];
+  maintenance_events: AssetMaintenanceEvent[];
+  linked_observations: LinkedObservationSummary[];
+  disclaimer: string;
+}
 
 export interface DataQualitySummary {
   total_observations: number;

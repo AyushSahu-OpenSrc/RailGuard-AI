@@ -20,6 +20,8 @@ class Permission(StrEnum):
     SCOPE_CHECK = "scope:check"
     ANALYSIS_READ = "analysis:read"
     DATASETS_GENERATE = "datasets:generate"
+    ASSETS_READ = "assets:read"
+    ASSETS_WRITE = "assets:write"
     REVIEW_WRITE = "review:write"
     ADMIN_USERS_READ = "admin:users:read"
     ADMIN_USERS_WRITE = "admin:users:write"
@@ -41,6 +43,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.META_READ,
             Permission.SCOPE_CHECK,
             Permission.ANALYSIS_READ,
+            Permission.ASSETS_READ,
         }
     ),
     Role.ENGINEER_REVIEWER: frozenset(
@@ -50,6 +53,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.SCOPE_CHECK,
             Permission.ANALYSIS_READ,
             Permission.DATASETS_GENERATE,
+            Permission.ASSETS_READ,
+            Permission.ASSETS_WRITE,
             Permission.REVIEW_WRITE,
         }
     ),
@@ -60,6 +65,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.SCOPE_CHECK,
             Permission.ANALYSIS_READ,
             Permission.DATASETS_GENERATE,
+            Permission.ASSETS_READ,
+            Permission.ASSETS_WRITE,
             Permission.REVIEW_WRITE,
             Permission.ADMIN_USERS_READ,
             Permission.ADMIN_USERS_WRITE,

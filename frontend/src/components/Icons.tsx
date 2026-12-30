@@ -77,3 +77,22 @@ export function HistoryIcon({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+export function HierarchyIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <rect x="9" y="3" width="6" height="4.5" rx="1.2" />
+      <rect x="3" y="16" width="6" height="4.5" rx="1.2" />
+      <rect x="15" y="16" width="6" height="4.5" rx="1.2" />
+      <path strokeLinecap="round" d="M12 7.5V12M6 16v-4h12v4" />
+    </svg>
+  );
+}
+
+export function RailAssetIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M5 6h14M5 18h14M10 6v12M14 6v12M8 12h8" />
+    </svg>
+  );
+}

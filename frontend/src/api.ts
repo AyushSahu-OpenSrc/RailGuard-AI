@@ -1,17 +1,22 @@
 import type {
   ApiMeta,
+  AssetListResponse,
+  AssetMaintenanceEvent,
+  AssetProfile,
   AuditEvent,
   AuditVerifyResponse,
   AuthSessionResponse,
   DatasetBatch,
   DefectObservation,
   InspectionRun,
+  LocationTreeNode,
   MfaConfirmResponse,
   MfaSetupResponse,
   Role,
   ScopeCheckResponse,
   SessionItem,
   SpecimenHistory,
+  TrackLocation,
   UserProfile,
 } from "./types";
 
@@ -345,5 +350,121 @@ export async function deleteDatasetBatch(batchId: string): Promise<{ message: st
   return apiRequest<{ status: string; message: string }>(
     `/api/v1/datasets/${encodeURIComponent(batchId)}`,
     { method: "DELETE" },
+  );
+}
+
+export async function fetchLocationHierarchy(includeArchived = false): Promise<LocationTreeNode[]> {
+  return apiRequest<LocationTreeNode[]>(
+    `/api/v1/locations/hierarchy?include_archived=${String(includeArchived)}`,
+  );
+}
+
+export async function fetchLocations(includeArchived = false): Promise<TrackLocation[]> {
+  return apiRequest<TrackLocation[]>(
+    `/api/v1/locations?include_archived=${String(includeArchived)}`,
+  );
+}
+
+export async function createLocation(payload: {
+  location_code: string;
+  parent_id: string | null;
+  hierarchy_level: "ZONE" | "DIVISION" | "SECTION" | "BLOCK";
+  division_scope: string;
+  name: string;
+  track_line: "UP" | "DOWN" | "SINGLE" | "NA";
+  sensitivity_tag: string;
+  is_restricted: boolean;
+  required_clearance: number;
+}): Promise<TrackLocation> {
+  return apiRequest<TrackLocation>("/api/v1/locations", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function seedVirtualHierarchy(): Promise<{
+  created_locations: number;
+  created_assets: number;
+  message: string;
+}> {
+  return apiRequest("/api/v1/assets/seed-virtual", { method: "POST" });
+}
+
+export async function fetchAssets(params: {
+  q?: string;
+  division_scope?: string;
+  location_id?: string;
+  asset_class?: string;
+  lifecycle_status?: string;
+  verification_status?: string;
+  include_archived?: boolean;
+  limit?: number;
+  offset?: number;
+}): Promise<AssetListResponse> {
+  const qs = new URLSearchParams();
+  if (params.q) qs.set("q", params.q);
+  if (params.division_scope) qs.set("division_scope", params.division_scope);
+  if (params.location_id) qs.set("location_id", params.location_id);
+  if (params.asset_class) qs.set("asset_class", params.asset_class);
+  if (params.lifecycle_status) qs.set("lifecycle_status", params.lifecycle_status);
+  if (params.verification_status) qs.set("verification_status", params.verification_status);
+  if (params.include_archived) qs.set("include_archived", "true");
+  qs.set("limit", String(params.limit ?? 15));
+  qs.set("offset", String(params.offset ?? 0));
+  return apiRequest<AssetListResponse>(`/api/v1/assets?${qs.toString()}`);
+}
+
+export async function fetchAssetProfile(assetId: string): Promise<AssetProfile> {
+  return apiRequest<AssetProfile>(`/api/v1/assets/${encodeURIComponent(assetId)}`);
+}
+
+export async function createAsset(payload: {
+  asset_code: string;
+  location_id: string;
+  asset_class: "PLAIN_RAIL" | "AT_WELD" | "FB_WELD" | "SWITCH_CROSSING_VIRTUAL";
+  rail_side: "LH" | "RH" | "BOTH";
+  chainage_index: number;
+  profile_label: string;
+  lifecycle_status: string;
+  verification_status: string;
+  is_restricted: boolean;
+  required_clearance: number;
+  notes: string;
+}): Promise<AssetProfile> {
+  return apiRequest<AssetProfile>("/api/v1/assets", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAsset(
+  assetId: string,
+  payload: {
+    lifecycle_status?: string;
+    verification_status?: string;
+    notes?: string;
+    is_restricted?: boolean;
+    required_clearance?: number;
+  },
+): Promise<AssetProfile> {
+  return apiRequest<AssetProfile>(`/api/v1/assets/${encodeURIComponent(assetId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function archiveAsset(assetId: string): Promise<AssetProfile> {
+  return apiRequest<AssetProfile>(`/api/v1/assets/${encodeURIComponent(assetId)}/archive`, {
+    method: "POST",
+  });
+}
+
+export async function addAssetMaintenance(
+  assetId: string,
+  payload: { event_type: string; summary: string },
+): Promise<AssetMaintenanceEvent> {
+  return apiRequest<AssetMaintenanceEvent>(
+    `/api/v1/assets/${encodeURIComponent(assetId)}/maintenance`,
+    { method: "POST", body: JSON.stringify(payload) },
   );
 }
