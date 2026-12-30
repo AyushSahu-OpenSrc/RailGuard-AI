@@ -35,6 +35,8 @@ import type {
 
 interface ComparisonDashboardViewProps {
   user: UserProfile;
+  initialBatchId?: string | null;
+  onBatchChange?: (batchId: string) => void;
 }
 
 type CompTab = "compare" | "charts" | "review" | "history";
@@ -48,7 +50,11 @@ const MATCH_PILL: Record<string, string> = {
   REJECTED_MANUAL: "bg-rose-100 text-rose-800",
 };
 
-export function ComparisonDashboardView({ user }: ComparisonDashboardViewProps) {
+export function ComparisonDashboardView({
+  user,
+  initialBatchId = null,
+  onBatchChange,
+}: ComparisonDashboardViewProps) {
   const canReview = user.permissions.includes("review:write");
   const [tab, setTab] = useState<CompTab>("compare");
   const [benchViewMode, setBenchViewMode] = useState<"chart" | "table">("chart");
@@ -84,14 +90,18 @@ export function ComparisonDashboardView({ user }: ComparisonDashboardViewProps) 
       .then(([dsList, compList]) => {
         setBatches(dsList);
         setHistory(compList);
-        if (dsList[0]) {
-          setBatchId(dsList[0].id);
+        const chosen =
+          initialBatchId && dsList.some((b) => b.id === initialBatchId)
+            ? initialBatchId
+            : (dsList[0]?.id ?? "");
+        if (chosen) {
+          setBatchId(chosen);
         }
       })
       .catch((err) => {
         setError(err instanceof ApiError ? err.message : "Could not load datasets.");
       });
-  }, []);
+  }, [initialBatchId]);
 
   useEffect(() => {
     if (!batchId) return;
@@ -252,7 +262,10 @@ export function ComparisonDashboardView({ user }: ComparisonDashboardViewProps) 
             <select
               id="cmp-batch"
               value={batchId}
-              onChange={(e) => setBatchId(e.target.value)}
+              onChange={(e) => {
+                setBatchId(e.target.value);
+                onBatchChange?.(e.target.value);
+              }}
               className="rg-input"
               disabled={batches.length === 0}
             >

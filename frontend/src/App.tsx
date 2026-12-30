@@ -208,6 +208,7 @@ export function App() {
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
   const [selectedTwinSpecimenId, setSelectedTwinSpecimenId] = useState<string | null>(null);
   const [selectedTwinBatchId, setSelectedTwinBatchId] = useState<string | null>(null);
+  const [selectedSpecimenCode, setSelectedSpecimenCode] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [quickSearch, setQuickSearch] = useState("");
@@ -834,6 +835,41 @@ export function App() {
           )}
 
           <main className="pb-6">
+            {(selectedTwinBatchId || selectedSpecimenCode) && activeView !== "overview" && (
+              <div
+                role="status"
+                aria-label="Active research selection"
+                className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rg-blue/70 bg-rg-blue-soft/65 px-4 py-2 text-xs text-blue-950"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold uppercase tracking-wider text-rg-primary">
+                    Active Context
+                  </span>
+                  {selectedSpecimenCode && (
+                    <span className="rounded-lg bg-white/90 px-2 py-0.5 font-mono font-semibold text-rg-ink">
+                      Specimen: {selectedSpecimenCode}
+                    </span>
+                  )}
+                  {selectedTwinBatchId && (
+                    <span className="rounded-lg bg-white/90 px-2 py-0.5 font-mono text-[11px] text-rg-muted">
+                      Synced Batch ID: {selectedTwinBatchId.slice(0, 8)}…
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTwinSpecimenId(null);
+                    setSelectedTwinBatchId(null);
+                    setSelectedSpecimenCode(null);
+                    setSelectedBatchId(null);
+                  }}
+                  className="text-xs font-semibold text-rg-primary hover:underline"
+                >
+                  Clear Selection
+                </button>
+              </div>
+            )}
             {(activeView === "comparisons" ||
               activeView === "trends" ||
               activeView === "predictions") &&
@@ -892,10 +928,18 @@ export function App() {
               <SecurityOverview
                 user={user}
                 onNavigate={(view) => setActiveView(view)}
-                onSelectSpecimenForTwin={(specimenId, batchId) => {
+                onSelectSpecimenForTwin={(specimenId, batchId, specimenCode) => {
                   setSelectedTwinSpecimenId(specimenId);
                   setSelectedTwinBatchId(batchId);
+                  setSelectedBatchId(batchId);
+                  if (specimenCode) setSelectedSpecimenCode(specimenCode);
                   setActiveView("digital_twin");
+                }}
+                onSyncSpecimen={(specimenId, batchId, specimenCode) => {
+                  setSelectedTwinSpecimenId(specimenId);
+                  setSelectedTwinBatchId(batchId);
+                  setSelectedBatchId(batchId);
+                  setSelectedSpecimenCode(specimenCode);
                 }}
                 onStartGuidedDemo={handleStartGuidedDemo}
                 demoBusy={demoBusy}
@@ -931,23 +975,51 @@ export function App() {
               }
             >
               {activeView === "comparisons" && user.permissions.includes("analysis:read") && (
-                <ComparisonDashboardView user={user} />
+                <ComparisonDashboardView
+                  user={user}
+                  initialBatchId={selectedBatchId ?? selectedTwinBatchId}
+                  onBatchChange={(bid) => {
+                    setSelectedBatchId(bid);
+                    setSelectedTwinBatchId(bid);
+                  }}
+                />
               )}
               {activeView === "trends" && user.permissions.includes("analysis:read") && (
-                <TrendAnalysisView user={user} />
+                <TrendAnalysisView
+                  user={user}
+                  initialBatchId={selectedBatchId ?? selectedTwinBatchId}
+                  initialSpecimenCode={selectedSpecimenCode}
+                  onBatchChange={(bid) => {
+                    setSelectedBatchId(bid);
+                    setSelectedTwinBatchId(bid);
+                  }}
+                />
               )}
               {activeView === "predictions" && user.permissions.includes("analysis:read") && (
-                <PredictionsView />
+                <PredictionsView
+                  initialBatchId={selectedBatchId ?? selectedTwinBatchId}
+                  onBatchChange={(bid) => {
+                    setSelectedBatchId(bid);
+                    setSelectedTwinBatchId(bid);
+                  }}
+                />
               )}
               {activeView === "digital_twin" && user.permissions.includes("analysis:read") && (
                 <DigitalTwinView
                   initialSpecimenId={selectedTwinSpecimenId}
-                  initialBatchId={selectedTwinBatchId}
+                  initialBatchId={selectedBatchId ?? selectedTwinBatchId}
                   onNavigate={(view) => setActiveView(view)}
                 />
               )}
               {activeView === "agents" && user.permissions.includes("analysis:read") && (
-                <AgentsView user={user} />
+                <AgentsView
+                  user={user}
+                  initialBatchId={selectedBatchId ?? selectedTwinBatchId}
+                  onBatchChange={(bid) => {
+                    setSelectedBatchId(bid);
+                    setSelectedTwinBatchId(bid);
+                  }}
+                />
               )}
               {activeView === "reports" && user.permissions.includes("analysis:read") && (
                 <ReportsView user={user} />
@@ -972,7 +1044,13 @@ export function App() {
               />
             )}
             {activeView === "history" && user.permissions.includes("analysis:read") && (
-              <InspectionHistoryView initialBatchId={selectedBatchId} />
+              <InspectionHistoryView
+                initialBatchId={selectedBatchId ?? selectedTwinBatchId}
+                onBatchChange={(bid) => {
+                  setSelectedBatchId(bid);
+                  setSelectedTwinBatchId(bid);
+                }}
+              />
             )}
             {activeView === "account" && (
               <AccountMfaView

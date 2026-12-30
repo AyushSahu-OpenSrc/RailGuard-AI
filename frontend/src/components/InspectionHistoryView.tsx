@@ -11,9 +11,13 @@ import type { DatasetBatch, DefectObservation, InspectionRun, SpecimenHistory } 
 
 interface InspectionHistoryViewProps {
   initialBatchId: string | null;
+  onBatchChange?: (batchId: string) => void;
 }
 
-export function InspectionHistoryView({ initialBatchId }: InspectionHistoryViewProps) {
+export function InspectionHistoryView({
+  initialBatchId,
+  onBatchChange,
+}: InspectionHistoryViewProps) {
   const [batches, setBatches] = useState<DatasetBatch[]>([]);
   const [batchId, setBatchId] = useState<string>(initialBatchId ?? "");
   const [runs, setRuns] = useState<InspectionRun[]>([]);
@@ -94,7 +98,10 @@ export function InspectionHistoryView({ initialBatchId }: InspectionHistoryViewP
             <select
               id="hist-batch"
               value={batchId}
-              onChange={(e) => setBatchId(e.target.value)}
+              onChange={(e) => {
+              setBatchId(e.target.value);
+              onBatchChange?.(e.target.value);
+            }}
               className="rg-input"
               disabled={batches.length === 0}
             >

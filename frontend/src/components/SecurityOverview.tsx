@@ -13,7 +13,8 @@ const CommandCenterCharts = lazy(() =>
 interface SecurityOverviewProps {
   user: UserProfile;
   onNavigate?: (view: AppView) => void;
-  onSelectSpecimenForTwin?: (specimenId: string, batchId: string) => void;
+  onSelectSpecimenForTwin?: (specimenId: string, batchId: string, specimenCode?: string) => void;
+  onSyncSpecimen?: (specimenId: string, batchId: string, specimenCode: string) => void;
   onStartGuidedDemo?: () => Promise<void> | void;
   demoBusy?: boolean;
   demoProgress?: string | null;
@@ -38,6 +39,7 @@ export function SecurityOverview({
   user,
   onNavigate,
   onSelectSpecimenForTwin,
+  onSyncSpecimen,
   onStartGuidedDemo,
   demoBusy = false,
   demoProgress = null,
@@ -225,6 +227,7 @@ export function SecurityOverview({
           specimens={summary?.network_specimens ?? []}
           onNavigate={onNavigate}
           onSelectSpecimenForTwin={onSelectSpecimenForTwin}
+          onSyncSpecimen={onSyncSpecimen}
         />
       )}
 

@@ -24,7 +24,15 @@ import { AlertBanner, EmptyState, GlassCard, KpiTile, StatusBadge, TabBar } from
 
 type PredTab = "compare" | "forecasts" | "explain";
 
-export function PredictionsView() {
+interface PredictionsViewProps {
+  initialBatchId?: string | null;
+  onBatchChange?: (batchId: string) => void;
+}
+
+export function PredictionsView({
+  initialBatchId = null,
+  onBatchChange,
+}: PredictionsViewProps = {}) {
   const [tab, setTab] = useState<PredTab>("compare");
   const [batches, setBatches] = useState<DatasetBatch[]>([]);
   const [batchId, setBatchId] = useState("");
@@ -43,13 +51,19 @@ export function PredictionsView() {
       .then(([dsList, mvList]) => {
         setBatches(dsList);
         setModels(mvList);
-        if (dsList[0]) setBatchId(dsList[0].id);
-        if (mvList[0]) setActive(mvList[0]);
+        const chosen =
+          initialBatchId && dsList.some((b) => b.id === initialBatchId)
+            ? initialBatchId
+            : (dsList[0]?.id ?? "");
+        setBatchId(chosen);
+        const matchingModel =
+          mvList.find((m) => m.training_batch_id === chosen) ?? mvList[0] ?? null;
+        if (matchingModel) setActive(matchingModel);
       })
       .catch((err) => {
         setError(err instanceof ApiError ? err.message : "Could not load ML workspace.");
       });
-  }, []);
+  }, [initialBatchId]);
 
   async function handleTrain() {
     if (!batchId) return;
@@ -132,7 +146,10 @@ export function PredictionsView() {
             <span className="text-[11px] font-semibold text-rg-muted">Dataset Batch</span>
             <select
               value={batchId}
-              onChange={(e) => setBatchId(e.target.value)}
+              onChange={(e) => {
+                setBatchId(e.target.value);
+                onBatchChange?.(e.target.value);
+              }}
               className="rg-input mt-1"
             >
               {batches.length === 0 && <option value="">No batches available</option>}

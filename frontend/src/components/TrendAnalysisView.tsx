@@ -36,6 +36,9 @@ import type {
 
 interface TrendAnalysisViewProps {
   user: UserProfile;
+  initialBatchId?: string | null;
+  initialSpecimenCode?: string | null;
+  onBatchChange?: (batchId: string) => void;
 }
 
 type TrendTab = "overview" | "series" | "cohorts" | "history";
@@ -72,7 +75,12 @@ function fmtNum(val: number | null | undefined, digits = 2): string {
   return val.toFixed(digits);
 }
 
-export function TrendAnalysisView({ user }: TrendAnalysisViewProps) {
+export function TrendAnalysisView({
+  user,
+  initialBatchId = null,
+  initialSpecimenCode = null,
+  onBatchChange,
+}: TrendAnalysisViewProps) {
   const canReview = user.permissions.includes("review:write");
   const [tab, setTab] = useState<TrendTab>("overview");
 
@@ -91,7 +99,7 @@ export function TrendAnalysisView({ user }: TrendAnalysisViewProps) {
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [classFilter, setClassFilter] = useState<string>("ALL");
   const [changeOnly, setChangeOnly] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSpecimenCode ?? "");
   const [cohortDim, setCohortDim] = useState<CohortDim>("defect_family");
   const [cohortViewMode, setCohortViewMode] = useState<"chart" | "table">("chart");
   const [rationale, setRationale] = useState("");
@@ -114,8 +122,12 @@ export function TrendAnalysisView({ user }: TrendAnalysisViewProps) {
       .then(([dsList, runList]) => {
         setBatches(dsList);
         setHistory(runList);
-        if (dsList[0]) {
-          setBatchId(dsList[0].id);
+        const chosen =
+          initialBatchId && dsList.some((b) => b.id === initialBatchId)
+            ? initialBatchId
+            : (dsList[0]?.id ?? "");
+        if (chosen) {
+          setBatchId(chosen);
         }
         if (runList[0]) {
           return fetchTrendRunDetail(runList[0].id).then((d) => {
@@ -128,7 +140,7 @@ export function TrendAnalysisView({ user }: TrendAnalysisViewProps) {
       .catch((err) => {
         setError(err instanceof ApiError ? err.message : "Could not load trend workspace.");
       });
-  }, []);
+  }, [initialBatchId]);
 
   const availableDivisions = useMemo(() => {
     const chosen = batches.find((b) => b.id === batchId);
@@ -319,6 +331,7 @@ export function TrendAnalysisView({ user }: TrendAnalysisViewProps) {
               onChange={(e) => {
                 setBatchId(e.target.value);
                 setDivisionScope("ALL");
+                onBatchChange?.(e.target.value);
               }}
               className="rg-input mt-1"
             >

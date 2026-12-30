@@ -6,7 +6,8 @@ import { GlassCard, StatusBadge } from "./ui";
 interface SyntheticNetworkMapProps {
   specimens: NetworkSpecimenNode[];
   onNavigate: (view: AppView) => void;
-  onSelectSpecimenForTwin?: (specimenId: string, batchId: string) => void;
+  onSelectSpecimenForTwin?: (specimenId: string, batchId: string, specimenCode?: string) => void;
+  onSyncSpecimen?: (specimenId: string, batchId: string, specimenCode: string) => void;
 }
 
 function severityColor(sev: string): { fill: string; stroke: string; badge: "blue" | "lavender" | "amber" | "rose" | "mint" } {
@@ -20,6 +21,7 @@ export function SyntheticNetworkMap({
   specimens,
   onNavigate,
   onSelectSpecimenForTwin,
+  onSyncSpecimen,
 }: SyntheticNetworkMapProps) {
   const [selectedId, setSelectedId] = useState<string>(specimens[0]?.id ?? "");
 
@@ -183,7 +185,10 @@ export function SyntheticNetworkMap({
                       <g
                         key={sp.id}
                         className="cursor-pointer"
-                        onClick={() => setSelectedId(sp.id)}
+                        onClick={() => {
+                          setSelectedId(sp.id);
+                          onSyncSpecimen?.(sp.id, sp.batch_id, sp.specimen_code);
+                        }}
                         role="button"
                         tabIndex={0}
                         aria-label={`Select virtual specimen ${sp.specimen_code}`}
@@ -304,7 +309,7 @@ export function SyntheticNetworkMap({
                   type="button"
                   onClick={() => {
                     if (onSelectSpecimenForTwin) {
-                      onSelectSpecimenForTwin(active.id, active.batch_id);
+                      onSelectSpecimenForTwin(active.id, active.batch_id, active.specimen_code);
                     } else {
                       onNavigate("digital_twin");
                     }
@@ -316,14 +321,20 @@ export function SyntheticNetworkMap({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => onNavigate("trends")}
+                    onClick={() => {
+                      onSyncSpecimen?.(active.id, active.batch_id, active.specimen_code);
+                      onNavigate("trends");
+                    }}
                     className="rg-btn-secondary !px-2.5 !py-1.5 !text-[11px]"
                   >
                     Growth Analytics
                   </button>
                   <button
                     type="button"
-                    onClick={() => onNavigate("agents")}
+                    onClick={() => {
+                      onSyncSpecimen?.(active.id, active.batch_id, active.specimen_code);
+                      onNavigate("agents");
+                    }}
                     className="rg-btn-secondary !px-2.5 !py-1.5 !text-[11px]"
                   >
                     AI Agents
