@@ -217,3 +217,13 @@ export function ReportIcon({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+export function HelpIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <circle cx="12" cy="12" r="9" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9.6 9.5a2.4 2.4 0 114.3 1.4c-.7.7-1.9 1.2-1.9 2.6" />
+      <circle cx="12" cy="16.8" r="0.6" fill="currentColor" />
+    </svg>
+  );
+}

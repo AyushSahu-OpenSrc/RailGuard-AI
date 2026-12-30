@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 
-import { ApiError, checkAbacScope, fetchDivisions } from "../api";
-import type { AppView, ScopeCheckResponse, UserProfile } from "../types";
+import { ApiError, checkAbacScope, fetchDashboardSummary, fetchDivisions } from "../api";
+import type { AppView, DashboardSummary, ScopeCheckResponse, UserProfile } from "../types";
 import { AlertBanner, GlassCard, KpiTile, StatusBadge } from "./ui";
 
 interface SecurityOverviewProps {
@@ -75,14 +75,6 @@ const MODULE_LAUNCHPAD: ModuleCard[] = [
     permission: "analysis:read",
   },
   {
-    id: "datasets",
-    title: "Datasets & Provenance",
-    subtitle: "Seeded synthetic fixture generator & QA summary",
-    tag: "Phase 04",
-    tone: "mint",
-    permission: "analysis:read",
-  },
-  {
     id: "predictions",
     title: "ML Predictions",
     subtitle: "Naive, Linear, Random Forest & Boosting benchmarks",
@@ -114,6 +106,13 @@ const MODULE_LAUNCHPAD: ModuleCard[] = [
     tone: "blue",
     permission: "analysis:read",
   },
+  {
+    id: "help_demo",
+    title: "Help & Guided Demo",
+    subtitle: "1-click synthetic pack & 10-step evaluator tour",
+    tag: "Guide",
+    tone: "mint",
+  },
 ];
 
 export function SecurityOverview({ user, onNavigate }: SecurityOverviewProps) {
@@ -122,6 +121,7 @@ export function SecurityOverview({ user, onNavigate }: SecurityOverviewProps) {
   const [requiredPermission, setRequiredPermission] = useState("analysis:read");
   const [requiredClearance, setRequiredClearance] = useState(1);
   const [result, setResult] = useState<ScopeCheckResponse | null>(null);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -135,6 +135,11 @@ export function SecurityOverview({ user, onNavigate }: SecurityOverviewProps) {
       })
       .catch(() => {
         // Keep safe reference defaults if offline
+      });
+    fetchDashboardSummary()
+      .then(setSummary)
+      .catch(() => {
+        // Graceful fallback if summary unavailable
       });
   }, []);
 
@@ -159,9 +164,63 @@ export function SecurityOverview({ user, onNavigate }: SecurityOverviewProps) {
   const accessibleModules = MODULE_LAUNCHPAD.filter(
     (m) => !m.permission || user.permissions.includes(m.permission),
   );
+  const m = summary?.metrics;
 
   return (
     <div className="space-y-5">
+      {/* Live Backend Research Metrics */}
+      {m && user.permissions.includes("analysis:read") && (
+        <section>
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-rg-ink">Live Workspace Summary</h2>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate("help_demo")}
+                className="text-xs font-semibold text-rg-primary hover:underline"
+              >
+                Open Guided Evaluator Demo →
+              </button>
+            )}
+          </div>
+          <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiTile
+              label="Synthetic Datasets"
+              value={m.dataset_batches}
+              tone="blue"
+              caption={`${m.virtual_specimens} specimens · ${m.inspection_runs} runs`}
+            />
+            <KpiTile
+              label="Observations & QA"
+              value={m.observations}
+              tone="mint"
+              caption={`${summary?.completeness_pct ?? 0}% complete · ${m.missing_observations} miss · ${m.duplicate_observations} dup`}
+            />
+            <KpiTile
+              label="Comparisons & Trends"
+              value={`${m.comparisons} / ${m.trend_runs}`}
+              tone="lavender"
+              caption={
+                summary?.latest_trend
+                  ? `${summary.latest_trend.accelerating_tracks} accel. · ${summary.latest_trend.total_change_events} changes`
+                  : "Run comparison & trend analysis"
+              }
+            />
+            <KpiTile
+              label="ML Models & Reviews"
+              value={m.model_versions}
+              caption={
+                summary?.latest_model?.test_rmse !== null &&
+                summary?.latest_model?.test_rmse !== undefined
+                  ? `Best RMSE ${summary.latest_model.test_rmse.toFixed(2)} · ${m.pending_reviews} pending reviews`
+                  : `${m.pending_reviews} pending human reviews`
+              }
+            />
+          </div>
+        </section>
+      )}
+
+      {/* Account Security Strip */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile
           label="Assigned Role"
@@ -200,6 +259,7 @@ export function SecurityOverview({ user, onNavigate }: SecurityOverviewProps) {
         />
       </div>
 
+      {/* Research Module Launchpad */}
       {accessibleModules.length > 0 && onNavigate && (
         <section>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -229,6 +289,58 @@ export function SecurityOverview({ user, onNavigate }: SecurityOverviewProps) {
         </section>
       )}
 
+      {/* Recent Activity & Research Limitations */}
+      {summary &&
+        ((summary.recent_activity?.length ?? 0) > 0 || (summary.limitations?.length ?? 0) > 0) && (
+          <div className="grid gap-5 lg:grid-cols-12">
+            {(summary.recent_activity?.length ?? 0) > 0 && (
+              <GlassCard className="lg:col-span-7">
+                <h2 className="text-sm font-bold text-rg-ink">
+                  Recent Security &amp; Research Activity
+                </h2>
+                <ul className="mt-3 divide-y divide-slate-100 text-xs">
+                  {(summary.recent_activity ?? []).map((ev) => (
+                    <li
+                      key={ev.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
+                      <div className="flex items-center gap-2">
+                        <StatusBadge
+                          tone={
+                            ev.decision === "ALLOW"
+                              ? "mint"
+                              : ev.decision === "DENY"
+                                ? "rose"
+                                : "blue"
+                          }
+                        >
+                          {ev.decision}
+                        </StatusBadge>
+                        <span className="font-mono font-medium text-rg-ink">{ev.action}</span>
+                      </div>
+                      <span className="text-[11px] text-rg-muted">
+                        {new Date(ev.created_at).toISOString().slice(11, 19)}Z
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </GlassCard>
+            )}
+            <GlassCard
+              variant="lavender"
+              className={(summary.recent_activity?.length ?? 0) > 0 ? "lg:col-span-5" : "lg:col-span-12"}
+            >
+              <h2 className="text-sm font-bold text-rg-lavender-accent">Research Limitations</h2>
+              <ul className="mt-2.5 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-rg-ink">
+                {(summary.limitations ?? []).map((lim, i) => (
+                  <li key={i}>{lim}</li>
+                ))}
+              </ul>
+            </GlassCard>
+          </div>
+        )}
+
+      {/* Permissions & Live ABAC Policy Evaluation */}
       <div className="grid gap-5 lg:grid-cols-12">
         <GlassCard className="lg:col-span-5">
           <h2 className="text-base font-bold text-rg-ink">Least-Privilege Permissions</h2>

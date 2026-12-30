@@ -10,6 +10,7 @@ import type {
   BenchmarkResponse,
   ComparisonDetail,
   ComparisonSummary,
+  DashboardSummary,
   DatasetBatch,
   HumanReviewItem,
   MatchAlgorithm,
@@ -846,4 +847,8 @@ export async function decideHumanReview(
     method: "POST",
     body: JSON.stringify({ review_status: reviewStatus, rationale }),
   });
+}
+
+export async function fetchDashboardSummary(): Promise<DashboardSummary> {
+  return apiRequest<DashboardSummary>("/api/v1/dashboard/summary");
 }

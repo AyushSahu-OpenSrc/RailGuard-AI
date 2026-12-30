@@ -18,6 +18,7 @@ import {
   CompareIcon,
   CubeIcon,
   DatabaseIcon,
+  HelpIcon,
   HierarchyIcon,
   HistoryIcon,
   LockIcon,
@@ -51,6 +52,7 @@ const PredictionsView = lazy(() => import("./components/PredictionsView"));
 const DigitalTwinView = lazy(() => import("./components/DigitalTwinView"));
 const AgentsView = lazy(() => import("./components/AgentsView"));
 const ReportsView = lazy(() => import("./components/ReportsView"));
+const HelpDemoView = lazy(() => import("./components/HelpDemoView"));
 
 interface NavItem {
   id: AppView;
@@ -127,6 +129,11 @@ const NAV_ITEMS: NavItem[] = [
     group: "Analytics",
     requiredPermission: "analysis:read",
   },
+  {
+    id: "help_demo",
+    label: "Help & Guided Demo",
+    group: "Workspace",
+  },
   { id: "account", label: "Account & MFA", group: "Security & Admin" },
   {
     id: "admin_users",
@@ -160,6 +167,7 @@ const VIEW_TITLES: Record<AppView, string> = {
   digital_twin: "Interactive Virtual Rail & Weld Digital Twin",
   agents: "Bounded Agentic AI Orchestration",
   reports: "Research Reports & Human Review Console",
+  help_demo: "Help, Documentation & Guided Demo",
   datasets: "Dataset Management & Provenance",
   history: "Synthetic USFD Inspection History",
   account: "Account, MFA & Active Sessions",
@@ -179,6 +187,7 @@ function renderNavIcon(id: AppView) {
   if (id === "digital_twin") return <CubeIcon className={cls} />;
   if (id === "agents") return <BotIcon className={cls} />;
   if (id === "reports") return <ReportIcon className={cls} />;
+  if (id === "help_demo") return <HelpIcon className={cls} />;
   if (id === "datasets") return <DatabaseIcon className={cls} />;
   if (id === "history") return <HistoryIcon className={cls} />;
   if (id === "account") return <LockIcon className={cls} />;
@@ -705,6 +714,9 @@ export function App() {
               )}
               {activeView === "reports" && user.permissions.includes("analysis:read") && (
                 <ReportsView user={user} />
+              )}
+              {activeView === "help_demo" && (
+                <HelpDemoView user={user} onNavigate={(view) => setActiveView(view)} />
               )}
             </Suspense>
             {activeView === "datasets" && user.permissions.includes("analysis:read") && (

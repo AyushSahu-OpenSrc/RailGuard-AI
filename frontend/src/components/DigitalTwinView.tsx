@@ -35,6 +35,7 @@ export function DigitalTwinView() {
   const [viewMode, setViewMode] = useState<"3d" | "2d">(() => (isWebGlSupported() ? "3d" : "2d"));
   const [error, setError] = useState<string | null>(null);
   const mountRef = useRef<HTMLDivElement>(null);
+  const resetViewRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     fetchDatasets()
@@ -108,6 +109,11 @@ export function DigitalTwinView() {
     controls.enableDamping = true;
     controls.minDistance = 2.2;
     controls.maxDistance = 10;
+    resetViewRef.current = () => {
+      camera.position.set(3.8, 2.2, 4.4);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    };
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.85));
     const keyLight = new THREE.DirectionalLight(0xdbeafe, 1.1);
@@ -212,6 +218,7 @@ export function DigitalTwinView() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      resetViewRef.current = null;
       controls.dispose();
       renderer.dispose();
     };
@@ -231,21 +238,32 @@ export function DigitalTwinView() {
               dimensionless model uncertainty bounds. Drag to rotate · scroll to zoom.
             </p>
           </div>
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white/90 p-0.5 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setViewMode("3d")}
-              className={`rounded-lg px-3 py-1.5 ${viewMode === "3d" ? "bg-rg-blue/70 text-blue-900" : "text-rg-muted"}`}
-            >
-              3D WebGL
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("2d")}
-              className={`rounded-lg px-3 py-1.5 ${viewMode === "2d" ? "bg-rg-blue/70 text-blue-900" : "text-rg-muted"}`}
-            >
-              2D Schematic
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {viewMode === "3d" && (
+              <button
+                type="button"
+                onClick={() => resetViewRef.current?.()}
+                className="rg-btn-secondary !py-1.5 !px-3 !text-xs"
+              >
+                Reset View
+              </button>
+            )}
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white/90 p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setViewMode("3d")}
+                className={`rounded-lg px-3 py-1.5 ${viewMode === "3d" ? "bg-rg-blue/70 text-blue-900" : "text-rg-muted"}`}
+              >
+                3D WebGL
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("2d")}
+                className={`rounded-lg px-3 py-1.5 ${viewMode === "2d" ? "bg-rg-blue/70 text-blue-900" : "text-rg-muted"}`}
+              >
+                2D Schematic
+              </button>
+            </div>
           </div>
         </div>
 

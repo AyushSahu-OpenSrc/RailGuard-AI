@@ -1,0 +1,195 @@
+"""Live dashboard summary API returning real DB counts and recent activity (ABAC-scoped)."""
+
+from typing import Any
+
+from fastapi import APIRouter
+from sqlalchemy import func, select
+
+from app.api.deps import CurrentUserDep, DbDep
+from app.core.rbac import Permission, Role, has_permission
+from app.models.agents import AgentWorkflowRun
+from app.models.assets import RailWeldAsset
+from app.models.comparisons import ComparisonRun
+from app.models.research import (
+    DatasetBatch,
+    DefectObservation,
+    HumanReviewRecord,
+    InspectionRun,
+    ModelVersion,
+    ResearchSpecimen,
+)
+from app.models.security import AuditEvent, User
+from app.models.trends import TrendAnalysisRun
+
+router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"])
+
+
+def _allowed_divisions(user: User) -> set[str] | None:
+    scopes = {s.strip().upper() for s in (user.division_scopes or [])}
+    if "*" in scopes and user.role == Role.SECURITY_ADMIN.value:
+        return None
+    return scopes
+
+
+@router.get("/summary")
+def get_dashboard_summary(user: CurrentUserDep, db: DbDep) -> dict[str, Any]:
+    """Return real persisted counts and recent activity visible to the caller."""
+    can_analyze = has_permission(user.role, Permission.ANALYSIS_READ)
+    can_assets = has_permission(user.role, Permission.ASSETS_READ)
+    can_audit = has_permission(user.role, Permission.ADMIN_AUDIT_READ)
+    allowed = _allowed_divisions(user)
+
+    metrics: dict[str, int] = {
+        "dataset_batches": 0,
+        "virtual_specimens": 0,
+        "inspection_runs": 0,
+        "observations": 0,
+        "missing_observations": 0,
+        "duplicate_observations": 0,
+        "assets": 0,
+        "comparisons": 0,
+        "trend_runs": 0,
+        "model_versions": 0,
+        "agent_workflows": 0,
+        "pending_reviews": 0,
+    }
+    latest_model: dict[str, Any] | None = None
+    latest_trend: dict[str, Any] | None = None
+    recent_activity: list[dict[str, Any]] = []
+
+    if can_analyze:
+        batches = db.execute(select(DatasetBatch)).scalars().all()
+        visible_batches = [
+            b
+            for b in batches
+            if allowed is None
+            or bool({d.strip().upper() for d in (b.division_scopes or [])} & allowed)
+        ]
+        metrics["dataset_batches"] = len(visible_batches)
+
+        sp_stmt = select(func.count(ResearchSpecimen.id))
+        run_stmt = select(func.count(InspectionRun.id))
+        obs_stmt = select(func.count(DefectObservation.id))
+        miss_stmt = select(func.count(DefectObservation.id)).where(
+            DefectObservation.has_missing_data_flag.is_(True)
+        )
+        dup_stmt = select(func.count(DefectObservation.id)).where(
+            DefectObservation.is_duplicate_flag.is_(True)
+        )
+        rev_stmt = select(func.count(HumanReviewRecord.id)).where(
+            HumanReviewRecord.review_status == "PENDING_REVIEW"
+        )
+        cmp_stmt = select(func.count(ComparisonRun.id))
+        trd_stmt = select(func.count(TrendAnalysisRun.id))
+        agt_stmt = select(func.count(AgentWorkflowRun.id))
+
+        if allowed is not None:
+            sp_stmt = sp_stmt.where(ResearchSpecimen.division_scope.in_(allowed))
+            run_stmt = run_stmt.where(InspectionRun.division_scope.in_(allowed))
+            obs_stmt = obs_stmt.where(DefectObservation.division_scope.in_(allowed))
+            miss_stmt = miss_stmt.where(DefectObservation.division_scope.in_(allowed))
+            dup_stmt = dup_stmt.where(DefectObservation.division_scope.in_(allowed))
+            rev_stmt = rev_stmt.where(HumanReviewRecord.division_scope.in_(allowed))
+            cmp_stmt = cmp_stmt.where(ComparisonRun.division_scope.in_(allowed))
+            trd_stmt = trd_stmt.where(TrendAnalysisRun.division_scope.in_(allowed))
+            agt_stmt = agt_stmt.where(AgentWorkflowRun.division_scope.in_(allowed))
+
+        metrics["virtual_specimens"] = int(db.execute(sp_stmt).scalar_one())
+        metrics["inspection_runs"] = int(db.execute(run_stmt).scalar_one())
+        metrics["observations"] = int(db.execute(obs_stmt).scalar_one())
+        metrics["missing_observations"] = int(db.execute(miss_stmt).scalar_one())
+        metrics["duplicate_observations"] = int(db.execute(dup_stmt).scalar_one())
+        metrics["pending_reviews"] = int(db.execute(rev_stmt).scalar_one())
+        metrics["comparisons"] = int(db.execute(cmp_stmt).scalar_one())
+        metrics["trend_runs"] = int(db.execute(trd_stmt).scalar_one())
+        metrics["agent_workflows"] = int(db.execute(agt_stmt).scalar_one())
+
+        models = (
+            db.execute(select(ModelVersion).order_by(ModelVersion.created_at.desc()).limit(10))
+            .scalars()
+            .all()
+        )
+        visible_models = [
+            m
+            for m in models
+            if allowed is None
+            or str((m.metrics_json or {}).get("division_scope", "ALL")).upper() in allowed
+        ]
+        metrics["model_versions"] = len(visible_models)
+        if visible_models:
+            mv = visible_models[0]
+            mj = mv.metrics_json or {}
+            best_row = next(
+                (r for r in mj.get("models", []) if r.get("model_name") == mv.algorithm_name),
+                None,
+            )
+            latest_model = {
+                "model_code": mv.model_code,
+                "algorithm_name": mv.algorithm_name,
+                "status": mj.get("status"),
+                "test_rmse": best_row.get("test_rmse") if best_row else None,
+                "test_r2": best_row.get("test_r2") if best_row else None,
+                "validated_for_field_use": mv.validated_for_field_use,
+            }
+
+        t_stmt = select(TrendAnalysisRun).order_by(TrendAnalysisRun.created_at.desc()).limit(1)
+        if allowed is not None:
+            t_stmt = t_stmt.where(TrendAnalysisRun.division_scope.in_(allowed))
+        t_row = db.execute(t_stmt).scalar_one_or_none()
+        if t_row is not None:
+            ts = t_row.summary_json or {}
+            latest_trend = {
+                "analysis_code": t_row.analysis_code,
+                "total_tracks": ts.get("total_tracks", 0),
+                "accelerating_tracks": ts.get("accelerating_tracks", 0),
+                "steady_growth_tracks": ts.get("steady_growth_tracks", 0),
+                "total_change_events": ts.get("total_change_events", 0),
+            }
+
+    if can_assets:
+        a_stmt = select(func.count(RailWeldAsset.id)).where(RailWeldAsset.archived_at.is_(None))
+        if allowed is not None:
+            a_stmt = a_stmt.where(RailWeldAsset.division_scope.in_(allowed))
+        metrics["assets"] = int(db.execute(a_stmt).scalar_one())
+
+    if can_audit:
+        evts = (
+            db.execute(select(AuditEvent).order_by(AuditEvent.id.desc()).limit(6)).scalars().all()
+        )
+        recent_activity = [
+            {
+                "id": e.id,
+                "action": e.action,
+                "decision": e.decision,
+                "actor_email": e.actor_email or "system",
+                "created_at": e.created_at,
+            }
+            for e in evts
+        ]
+
+    complete_obs = max(
+        0,
+        metrics["observations"]
+        - metrics["missing_observations"]
+        - metrics["duplicate_observations"],
+    )
+    completeness_pct = (
+        round((complete_obs / metrics["observations"]) * 100.0, 1)
+        if metrics["observations"] > 0
+        else 0.0
+    )
+
+    return {
+        "metrics": metrics,
+        "completeness_pct": completeness_pct,
+        "latest_model": latest_model,
+        "latest_trend": latest_trend,
+        "recent_activity": recent_activity,
+        "data_source_type": "synthetic",
+        "advisory_only": True,
+        "limitations": [
+            "Synthetic dimensionless research data only (not calibrated railway measurements).",
+            "No Indian Railways / RDSO approval or operational safety certification claimed.",
+            "All findings, ML intervals, and agent outputs require qualified human review.",
+        ],
+    }

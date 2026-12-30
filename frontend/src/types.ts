@@ -102,6 +102,7 @@ export type AppView =
   | "digital_twin"
   | "agents"
   | "reports"
+  | "help_demo"
   | "datasets"
   | "history"
   | "account"
@@ -251,6 +252,49 @@ export interface HumanReviewItem {
   rationale: string;
   reviewed_at: string;
   certification_note: string;
+}
+
+export interface DashboardSummary {
+  metrics: {
+    dataset_batches: number;
+    virtual_specimens: number;
+    inspection_runs: number;
+    observations: number;
+    missing_observations: number;
+    duplicate_observations: number;
+    assets: number;
+    comparisons: number;
+    trend_runs: number;
+    model_versions: number;
+    agent_workflows: number;
+    pending_reviews: number;
+  };
+  completeness_pct: number;
+  latest_model: {
+    model_code: string;
+    algorithm_name: string;
+    status: string | null;
+    test_rmse: number | null;
+    test_r2: number | null;
+    validated_for_field_use: boolean;
+  } | null;
+  latest_trend: {
+    analysis_code: string;
+    total_tracks: number;
+    accelerating_tracks: number;
+    steady_growth_tracks: number;
+    total_change_events: number;
+  } | null;
+  recent_activity: {
+    id: number;
+    action: string;
+    decision: string;
+    actor_email: string;
+    created_at: string;
+  }[];
+  data_source_type: string;
+  advisory_only: boolean;
+  limitations: string[];
 }
 
 export type TrendClassification =

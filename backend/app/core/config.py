@@ -76,6 +76,10 @@ class Settings(BaseSettings):
                 raise ValueError("APP_DEBUG must be false in production.")
         if self.cookie_samesite == "none" and not self.effective_cookie_secure:
             raise ValueError("COOKIE_SAMESITE='none' requires COOKIE_SECURE=true (HTTPS only).")
+        if self.cookie_samesite == "none" and not self.effective_cookie_secure:
+            raise ValueError(
+                "COOKIE_SAMESITE='none' requires COOKIE_SECURE=true (HTTPS only)."
+            )
         return self
 
     @property

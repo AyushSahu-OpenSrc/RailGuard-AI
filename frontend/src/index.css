@@ -4,12 +4,12 @@
 
 :root {
   color-scheme: light;
-  --rg-bg: #f5f8ff;
+  --rg-bg: #f4f8ff;
   --rg-primary: #2563eb;
   --rg-surface: #ffffff;
-  --rg-blue: #bfdbfe;
-  --rg-lavender: #ddd6fe;
-  --rg-mint: #ccfbf1;
+  --rg-blue: #e0f2fe;
+  --rg-lavender: #ede9fe;
+  --rg-mint: #dcfce7;
   --rg-ink: #1e293b;
   --rg-muted: #64748b;
 }
@@ -22,9 +22,9 @@ body {
   min-height: 100vh;
   background-color: var(--rg-bg);
   background-image:
-    radial-gradient(at 6% 8%, rgba(191, 219, 254, 0.65) 0px, transparent 48%),
-    radial-gradient(at 92% 6%, rgba(221, 214, 254, 0.62) 0px, transparent 46%),
-    radial-gradient(at 50% 96%, rgba(204, 251, 241, 0.58) 0px, transparent 52%);
+    radial-gradient(at 6% 8%, rgba(224, 242, 254, 0.72) 0px, transparent 48%),
+    radial-gradient(at 92% 6%, rgba(237, 233, 254, 0.68) 0px, transparent 46%),
+    radial-gradient(at 50% 96%, rgba(220, 252, 231, 0.62) 0px, transparent 52%);
   background-attachment: fixed;
   color: var(--rg-ink);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
