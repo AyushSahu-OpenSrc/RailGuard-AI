@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "railguard-ml"
+version = "0.2.0"
+description = "Lightweight defect matching, growth analysis, and ML research package for RailGuard AI"
+requires-python = ">=3.12"
+dependencies = [
+  "numpy>=2.0.0,<3.0.0",
+  "scikit-learn>=1.5.0,<2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=9.0.3,<10.0.0",
+  "ruff>=0.7.0,<1.0.0",
+  "mypy>=1.13.0,<2.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["railguard_ml*"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "SIM", "N"]
+ignore = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --strict-markers"
