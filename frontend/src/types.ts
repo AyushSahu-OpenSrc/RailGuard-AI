@@ -285,6 +285,34 @@ export interface DashboardSummary {
     steady_growth_tracks: number;
     total_change_events: number;
   } | null;
+  growth_series?: {
+    run_sequence: number;
+    run_label: string;
+    avg_size: number;
+    max_size: number;
+    obs_count: number;
+  }[];
+  model_comparison?: {
+    model_name: string;
+    val_rmse: number;
+    test_rmse: number;
+    test_r2: number | null;
+  }[];
+  trend_breakdown?: {
+    label: string;
+    count: number;
+    color: string;
+  }[];
+  workflow_readiness?: {
+    imported: boolean;
+    inspected: boolean;
+    matched: boolean;
+    trends: boolean;
+    forecasted: boolean;
+    twin_ready: boolean;
+    agents_run: boolean;
+    reports_ready: boolean;
+  };
   recent_activity: {
     id: number;
     action: string;

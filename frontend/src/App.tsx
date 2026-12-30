@@ -36,6 +36,7 @@ import { InspectionHistoryView } from "./components/InspectionHistoryView";
 import { LocationHierarchyView } from "./components/LocationHierarchyView";
 import { SecurityOverview } from "./components/SecurityOverview";
 import { StatusBadge } from "./components/ui";
+import { ensureGuidedDemoReady, GUIDED_WORKFLOW_STEPS } from "./guidedDemo";
 import type { ApiMeta, AppView, UserProfile } from "./types";
 
 const ComparisonDashboardView = lazy(() =>
@@ -57,12 +58,12 @@ const HelpDemoView = lazy(() => import("./components/HelpDemoView"));
 interface NavItem {
   id: AppView;
   label: string;
-  group: "Workspace" | "Data & Assets" | "Analytics" | "Security & Admin";
+  group: "Command Center" | "Data & Assets" | "Research Pipeline" | "Security & Admin";
   requiredPermission?: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: "overview", label: "Research Overview", group: "Workspace" },
+  { id: "overview", label: "Research Overview", group: "Command Center" },
   {
     id: "hierarchy",
     label: "Track Hierarchy",
@@ -96,43 +97,43 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "comparisons",
     label: "Run Comparison",
-    group: "Analytics",
+    group: "Research Pipeline",
     requiredPermission: "analysis:read",
   },
   {
     id: "trends",
     label: "Trend Analysis",
-    group: "Analytics",
+    group: "Research Pipeline",
     requiredPermission: "analysis:read",
   },
   {
     id: "predictions",
     label: "ML Predictions",
-    group: "Analytics",
+    group: "Research Pipeline",
     requiredPermission: "analysis:read",
   },
   {
     id: "digital_twin",
     label: "Digital Twin 3D",
-    group: "Analytics",
+    group: "Research Pipeline",
     requiredPermission: "analysis:read",
   },
   {
     id: "agents",
     label: "AI Research Agents",
-    group: "Analytics",
+    group: "Research Pipeline",
     requiredPermission: "analysis:read",
   },
   {
     id: "reports",
     label: "Reports & Reviews",
-    group: "Analytics",
+    group: "Research Pipeline",
     requiredPermission: "analysis:read",
   },
   {
     id: "help_demo",
     label: "Help & Guided Demo",
-    group: "Workspace",
+    group: "Command Center",
   },
   { id: "account", label: "Account & MFA", group: "Security & Admin" },
   {
@@ -150,9 +151,9 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 const GROUP_ORDER: NavItem["group"][] = [
-  "Workspace",
+  "Command Center",
   "Data & Assets",
-  "Analytics",
+  "Research Pipeline",
   "Security & Admin",
 ];
 
@@ -208,7 +209,26 @@ export function App() {
   const [searchFocused, setSearchFocused] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [guidedStepIdx, setGuidedStepIdx] = useState<number | null>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoProgress, setDemoProgress] = useState<string | null>(null);
   const headerActionsRef = useRef<HTMLDivElement>(null);
+
+  const handleStartGuidedDemo = useCallback(async () => {
+    if (!user) return;
+    setDemoBusy(true);
+    setDemoProgress("Preparing reproducible synthetic research pipeline…");
+    try {
+      await ensureGuidedDemoReady(user, (msg) => setDemoProgress(msg));
+      setDemoProgress(null);
+      setGuidedStepIdx(0);
+      setActiveView(GUIDED_WORKFLOW_STEPS[0]!.view);
+    } catch {
+      setDemoProgress("Demo fixtures require analysis/dataset permissions.");
+    } finally {
+      setDemoBusy(false);
+    }
+  }, [user]);
 
   const refreshProfile = useCallback(async () => {
     const profile = await fetchMe();
@@ -244,6 +264,8 @@ export function App() {
     clearClientCsrf();
     setUser(null);
     setActiveView("overview");
+    setGuidedStepIdx(null);
+    setDemoProgress(null);
     setDrawerOpen(false);
     setNotifOpen(false);
     setProfileOpen(false);
@@ -512,7 +534,7 @@ export function App() {
                     {currentNavMeta.label}
                   </span>
                 </nav>
-                <h1 className="truncate text-lg font-bold tracking-tight text-rg-ink sm:text-xl">
+                <h1 className="truncate text-[15px] font-bold tracking-tight text-rg-ink sm:text-xl">
                   {VIEW_TITLES[activeView]}
                 </h1>
               </div>
@@ -665,9 +687,87 @@ export function App() {
             </div>
           </header>
 
+          {guidedStepIdx !== null && GUIDED_WORKFLOW_STEPS[guidedStepIdx] && (
+            <div
+              role="region"
+              aria-label="Guided demo tour"
+              className="rg-glass-strong flex flex-wrap items-center justify-between gap-3 rounded-2xl border-rg-blue px-4 py-3"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rg-primary text-xs font-bold text-white">
+                  {GUIDED_WORKFLOW_STEPS[guidedStepIdx]!.num}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-rg-primary">
+                      Guided Demo · Step {guidedStepIdx + 1} / {GUIDED_WORKFLOW_STEPS.length}
+                    </span>
+                    <span className="text-xs font-bold text-rg-ink">
+                      {GUIDED_WORKFLOW_STEPS[guidedStepIdx]!.title}
+                    </span>
+                  </div>
+                  <p className="truncate text-[11px] text-rg-muted">
+                    {GUIDED_WORKFLOW_STEPS[guidedStepIdx]!.cue}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={guidedStepIdx === 0}
+                  onClick={() => {
+                    const prev = Math.max(0, guidedStepIdx - 1);
+                    setGuidedStepIdx(prev);
+                    setActiveView(GUIDED_WORKFLOW_STEPS[prev]!.view);
+                  }}
+                  className="rg-btn-secondary !px-3 !py-1.5 !text-xs"
+                >
+                  ← Back
+                </button>
+                {guidedStepIdx < GUIDED_WORKFLOW_STEPS.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = guidedStepIdx + 1;
+                      setGuidedStepIdx(next);
+                      setActiveView(GUIDED_WORKFLOW_STEPS[next]!.view);
+                    }}
+                    className="rg-btn-primary !px-3 !py-1.5 !text-xs"
+                  >
+                    Next Step →
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuidedStepIdx(null);
+                      setActiveView("overview");
+                    }}
+                    className="rg-btn-primary !px-3 !py-1.5 !text-xs"
+                  >
+                    Finish Tour
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setGuidedStepIdx(null)}
+                  className="rounded-lg px-2 py-1 text-xs font-semibold text-rg-muted hover:bg-slate-100 hover:text-rg-ink"
+                >
+                  Exit
+                </button>
+              </div>
+            </div>
+          )}
+
           <main className="pb-6">
             {activeView === "overview" && (
-              <SecurityOverview user={user} onNavigate={(view) => setActiveView(view)} />
+              <SecurityOverview
+                user={user}
+                onNavigate={(view) => setActiveView(view)}
+                onStartGuidedDemo={handleStartGuidedDemo}
+                demoBusy={demoBusy}
+                demoProgress={demoProgress}
+              />
             )}
             {activeView === "hierarchy" && user.permissions.includes("assets:read") && (
               <LocationHierarchyView
@@ -716,7 +816,13 @@ export function App() {
                 <ReportsView user={user} />
               )}
               {activeView === "help_demo" && (
-                <HelpDemoView user={user} onNavigate={(view) => setActiveView(view)} />
+                <HelpDemoView
+                  user={user}
+                  onNavigate={(view) => setActiveView(view)}
+                  onStartGuidedDemo={handleStartGuidedDemo}
+                  demoBusy={demoBusy}
+                  demoProgress={demoProgress}
+                />
               )}
             </Suspense>
             {activeView === "datasets" && user.permissions.includes("analysis:read") && (

@@ -56,9 +56,16 @@ def get_dashboard_summary(user: CurrentUserDep, db: DbDep) -> dict[str, Any]:
     latest_model: dict[str, Any] | None = None
     latest_trend: dict[str, Any] | None = None
     recent_activity: list[dict[str, Any]] = []
+    model_comparison: list[dict[str, Any]] = []
+    trend_breakdown: list[dict[str, Any]] = []
+    growth_series: list[dict[str, Any]] = []
 
     if can_analyze:
-        batches = db.execute(select(DatasetBatch)).scalars().all()
+        batches = (
+            db.execute(select(DatasetBatch).order_by(DatasetBatch.created_at.desc()))
+            .scalars()
+            .all()
+        )
         visible_batches = [
             b
             for b in batches
@@ -66,6 +73,43 @@ def get_dashboard_summary(user: CurrentUserDep, db: DbDep) -> dict[str, Any]:
             or bool({d.strip().upper() for d in (b.division_scopes or [])} & allowed)
         ]
         metrics["dataset_batches"] = len(visible_batches)
+
+        # Real run-on-run synthetic defect growth series for Command Center chart
+        if visible_batches:
+            latest_batch = visible_batches[0]
+            run_stmt_g = (
+                select(
+                    InspectionRun.run_sequence,
+                    func.avg(DefectObservation.size_index),
+                    func.max(DefectObservation.size_index),
+                    func.count(DefectObservation.id),
+                )
+                .join(DefectObservation, DefectObservation.inspection_run_id == InspectionRun.id)
+                .where(
+                    InspectionRun.dataset_batch_id == latest_batch.id,
+                    DefectObservation.size_index.is_not(None),
+                    DefectObservation.is_duplicate_flag.is_(False),
+                )
+                .group_by(InspectionRun.run_sequence)
+                .order_by(InspectionRun.run_sequence.asc())
+            )
+            if allowed is not None:
+                run_stmt_g = run_stmt_g.where(InspectionRun.division_scope.in_(allowed))
+            rows_g = db.execute(run_stmt_g).all()
+            for seq, avg_sz, max_sz, cnt in rows_g:
+                seq_i = int(seq) if isinstance(seq, int | float) else 0
+                avg_f = float(avg_sz) if isinstance(avg_sz, int | float) else 0.0
+                max_f = float(max_sz) if isinstance(max_sz, int | float) else 0.0
+                cnt_i = int(cnt) if isinstance(cnt, int | float) else 0
+                growth_series.append(
+                    {
+                        "run_sequence": seq_i,
+                        "run_label": f"Run {seq_i}",
+                        "avg_size": round(avg_f, 2),
+                        "max_size": round(max_f, 2),
+                        "obs_count": cnt_i,
+                    }
+                )
 
         sp_stmt = select(func.count(ResearchSpecimen.id))
         run_stmt = select(func.count(InspectionRun.id))
@@ -119,10 +163,28 @@ def get_dashboard_summary(user: CurrentUserDep, db: DbDep) -> dict[str, Any]:
         if visible_models:
             mv = visible_models[0]
             mj = mv.metrics_json or {}
+            model_rows = mj.get("models", [])
             best_row = next(
-                (r for r in mj.get("models", []) if r.get("model_name") == mv.algorithm_name),
+                (r for r in model_rows if r.get("model_name") == mv.algorithm_name),
                 None,
             )
+            for mr in model_rows:
+                model_comparison.append(
+                    {
+                        "model_name": str(mr.get("model_name", ""))
+                        .replace("NAIVE_PERSISTENCE", "Naive")
+                        .replace("LINEAR_REGRESSION", "Linear")
+                        .replace("RANDOM_FOREST", "Random Forest")
+                        .replace("GRADIENT_BOOSTING", "Grad. Boosting"),
+                        "val_rmse": round(float(mr.get("val_rmse", 0.0)), 3),
+                        "test_rmse": round(float(mr.get("test_rmse", 0.0)), 3),
+                        "test_r2": (
+                            round(float(mr["test_r2"]), 3)
+                            if mr.get("test_r2") is not None
+                            else None
+                        ),
+                    }
+                )
             latest_model = {
                 "model_code": mv.model_code,
                 "algorithm_name": mv.algorithm_name,
@@ -145,6 +207,16 @@ def get_dashboard_summary(user: CurrentUserDep, db: DbDep) -> dict[str, Any]:
                 "steady_growth_tracks": ts.get("steady_growth_tracks", 0),
                 "total_change_events": ts.get("total_change_events", 0),
             }
+            for lbl, key, color in [
+                ("Accelerating", "accelerating_tracks", "#f59e0b"),
+                ("Steady Growth", "steady_growth_tracks", "#2563eb"),
+                ("Noisy Growth", "noisy_growth_tracks", "#8b5cf6"),
+                ("Stable", "stable_tracks", "#10b981"),
+                ("Insufficient", "insufficient_data_tracks", "#94a3b8"),
+            ]:
+                cnt = int(ts.get(key, 0) or 0)
+                if cnt > 0:
+                    trend_breakdown.append({"label": lbl, "count": cnt, "color": color})
 
     if can_assets:
         a_stmt = select(func.count(RailWeldAsset.id)).where(RailWeldAsset.archived_at.is_(None))
@@ -179,11 +251,26 @@ def get_dashboard_summary(user: CurrentUserDep, db: DbDep) -> dict[str, Any]:
         else 0.0
     )
 
+    workflow_readiness = {
+        "imported": metrics["dataset_batches"] > 0,
+        "inspected": metrics["inspection_runs"] > 0 and metrics["observations"] > 0,
+        "matched": metrics["comparisons"] > 0,
+        "trends": metrics["trend_runs"] > 0,
+        "forecasted": metrics["model_versions"] > 0,
+        "twin_ready": metrics["virtual_specimens"] > 0,
+        "agents_run": metrics["agent_workflows"] > 0,
+        "reports_ready": metrics["dataset_batches"] > 0 and metrics["model_versions"] > 0,
+    }
+
     return {
         "metrics": metrics,
         "completeness_pct": completeness_pct,
         "latest_model": latest_model,
         "latest_trend": latest_trend,
+        "growth_series": growth_series,
+        "model_comparison": model_comparison,
+        "trend_breakdown": trend_breakdown,
+        "workflow_readiness": workflow_readiness,
         "recent_activity": recent_activity,
         "data_source_type": "synthetic",
         "advisory_only": True,

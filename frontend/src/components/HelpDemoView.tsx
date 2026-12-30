@@ -1,102 +1,32 @@
 import { useState } from "react";
 
 import { ApiError, generateSyntheticDataset } from "../api";
+import { GUIDED_WORKFLOW_STEPS } from "../guidedDemo";
 import type { AppView, UserProfile } from "../types";
 import { AlertBanner, GlassCard, StatusBadge } from "./ui";
 
 interface HelpDemoViewProps {
   user: UserProfile;
   onNavigate: (view: AppView) => void;
+  onStartGuidedDemo?: () => Promise<void> | void;
+  demoBusy?: boolean;
+  demoProgress?: string | null;
 }
 
-interface DemoStep {
-  num: number;
-  title: string;
-  desc: string;
-  view: AppView;
-  permission?: string;
-}
-
-const DEMO_STEPS: DemoStep[] = [
-  {
-    num: 1,
-    title: "Load Labelled Synthetic Dataset",
-    desc: "Seed 10 virtual rail/weld specimens × 5 successive USFD cycles with controlled QA anomalies.",
-    view: "datasets",
-    permission: "analysis:read",
-  },
-  {
-    num: 2,
-    title: "Inspect Track Hierarchy & Assets",
-    desc: "Browse virtual Zone → Division → Section → Block nodes and rail/weld asset profiles.",
-    view: "assets",
-    permission: "assets:read",
-  },
-  {
-    num: 3,
-    title: "Review Historical USFD Inspections",
-    desc: "Explore run-by-run dimensionless observations, missing-data flags, and maintenance notes.",
-    view: "history",
-    permission: "analysis:read",
-  },
-  {
-    num: 4,
-    title: "Compare Successive Runs & Match Observations",
-    desc: "Run Exact, Greedy, and Optimal Hungarian linkage; route ambiguous pairs to human review.",
-    view: "comparisons",
-    permission: "analysis:read",
-  },
-  {
-    num: 5,
-    title: "Analyze Synthetic Growth Trends & Change Points",
-    desc: "Evaluate Theil-Sen slopes, Mann-Kendall significance, CUSUM jumps, and transition matrix.",
-    view: "trends",
-    permission: "analysis:read",
-  },
-  {
-    num: 6,
-    title: "Run Reproducible ML Forecasting & Uncertainty",
-    desc: "Compare Naive, Linear Regression, Random Forest & Gradient Boosting with 90% intervals.",
-    view: "predictions",
-    permission: "analysis:read",
-  },
-  {
-    num: 7,
-    title: "Explore Interactive 3D Digital Twin",
-    desc: "Rotate/zoom translucent rail & weld specimen, scrub timeline, toggle 2D SVG fallback.",
-    view: "digital_twin",
-    permission: "analysis:read",
-  },
-  {
-    num: 8,
-    title: "Review 7 Bounded Advisory AI Agents",
-    desc: "Run deterministic read-only agents and enforce the mandatory human approval gate.",
-    view: "agents",
-    permission: "analysis:read",
-  },
-  {
-    num: 9,
-    title: "Generate Watermarked PDF / CSV / JSON Report",
-    desc: "Export provenance-tagged research reports and process the human review queue.",
-    view: "reports",
-    permission: "analysis:read",
-  },
-  {
-    num: 10,
-    title: "Verify Security & SHA-256 Audit Chain",
-    desc: "Inspect append-only audit logs and verify cryptographic tamper-evidence.",
-    view: "admin_audit",
-    permission: "admin:audit:read",
-  },
-];
-
-export function HelpDemoView({ user, onNavigate }: HelpDemoViewProps) {
+export function HelpDemoView({
+  user,
+  onNavigate,
+  onStartGuidedDemo,
+  demoBusy = false,
+  demoProgress = null,
+}: HelpDemoViewProps) {
   const canGenerate = user.permissions.includes("datasets:generate");
+  const canAnalyze = user.permissions.includes("analysis:read");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function handleSeedDemo() {
+  async function handleSeedExtraBatch() {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -115,7 +45,7 @@ export function HelpDemoView({ user, onNavigate }: HelpDemoViewProps) {
         duplicate_record_count: 2,
       });
       setNotice(
-        `Loaded synthetic demo batch ${batch.batch_code} (${batch.record_count} observations across ${targetDivs.join(", ")}). Follow Steps 2–10 below.`,
+        `Loaded synthetic demo batch ${batch.batch_code} (${batch.record_count} observations across ${targetDivs.join(", ")}).`,
       );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not seed demo pack.");
@@ -127,35 +57,50 @@ export function HelpDemoView({ user, onNavigate }: HelpDemoViewProps) {
   return (
     <div className="space-y-5">
       <GlassCard>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
             <StatusBadge tone="lavender">GUIDED EVALUATOR WALKTHROUGH · SYNTHETIC ONLY</StatusBadge>
             <h2 className="mt-2 text-lg font-bold text-rg-ink">
-              Help, Documentation &amp; End-to-End Demo Workflow
+              8-Step Research Demonstration &amp; Documentation
             </h2>
-            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-rg-muted">
-              Seed one reproducible synthetic USFD fixture below, then step through every linked
-              module — from ingestion and Hungarian matching through statistical trends, ML
-              uncertainty, 3D Digital Twin, 7 bounded agents, and watermarked PDF reporting.
+            <p className="mt-1 text-xs leading-relaxed text-rg-muted">
+              Launch the interactive guided tour to automatically verify all synthetic fixtures and
+              walk step by step from USFD ingestion and Hungarian defect matching to ML forecasting,
+              3D Digital Twin, 7 bounded advisory agents, and watermarked PDF reporting.
             </p>
+            {demoProgress && (
+              <p className="mt-2 text-xs font-semibold text-rg-primary">{demoProgress}</p>
+            )}
           </div>
-          {canGenerate && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleSeedDemo()}
-              className="rg-btn-primary"
-            >
-              {busy ? "Loading Demo Pack…" : "Load Synthetic Demo Pack"}
-            </button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {canAnalyze && onStartGuidedDemo && (
+              <button
+                type="button"
+                disabled={demoBusy}
+                onClick={() => void onStartGuidedDemo()}
+                className="rg-btn-primary"
+              >
+                {demoBusy ? "Preparing Demo…" : "Start Guided Demo"}
+              </button>
+            )}
+            {canGenerate && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleSeedExtraBatch()}
+                className="rg-btn-secondary"
+              >
+                {busy ? "Loading Pack…" : "Load New Synthetic Batch"}
+              </button>
+            )}
+          </div>
         </div>
         {error && <AlertBanner tone="error" className="mt-3">{error}</AlertBanner>}
         {notice && <AlertBanner tone="success" className="mt-3">{notice}</AlertBanner>}
       </GlassCard>
 
       <div className="grid gap-3.5 sm:grid-cols-2">
-        {DEMO_STEPS.map((step) => {
+        {GUIDED_WORKFLOW_STEPS.map((step) => {
           const allowed = !step.permission || user.permissions.includes(step.permission);
           return (
             <div key={step.num} className="rg-glass rounded-2xl p-4">
@@ -166,7 +111,7 @@ export function HelpDemoView({ user, onNavigate }: HelpDemoViewProps) {
                   </span>
                   <div>
                     <h3 className="text-sm font-bold text-rg-ink">{step.title}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-rg-muted">{step.desc}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-rg-muted">{step.cue}</p>
                   </div>
                 </div>
                 {allowed ? (
