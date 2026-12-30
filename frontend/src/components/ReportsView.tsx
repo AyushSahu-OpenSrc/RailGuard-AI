@@ -12,6 +12,7 @@ import { AlertBanner, EmptyState, GlassCard, StatusBadge, TabBar } from "./ui";
 
 interface ReportsViewProps {
   user: UserProfile;
+  initialBatchId?: string | null;
   initialSearch?: string | null;
 }
 
@@ -24,15 +25,24 @@ const TYPE_TONE: Record<string, "blue" | "lavender" | "mint" | "amber"> = {
   model: "amber",
 };
 
-export function ReportsView({ user, initialSearch = null }: ReportsViewProps) {
+export function ReportsView({
+  user,
+  initialBatchId = null,
+  initialSearch = null,
+}: ReportsViewProps) {
   const canReview = user.permissions.includes("review:write");
   const [tab, setTab] = useState<RepTab>("catalog");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [search, setSearch] = useState(initialSearch ?? "");
+  const [batchFilter, setBatchFilter] = useState(initialBatchId ?? "ALL");
 
   useEffect(() => {
     setSearch(initialSearch ?? "");
   }, [initialSearch]);
+
+  useEffect(() => {
+    setBatchFilter(initialBatchId ?? "ALL");
+  }, [initialBatchId]);
   const [items, setItems] = useState<ReportCatalogItem[]>([]);
   const [reviews, setReviews] = useState<HumanReviewItem[]>([]);
   const [rationales, setRationales] = useState<Record<string, string>>({});
@@ -42,12 +52,16 @@ export function ReportsView({ user, initialSearch = null }: ReportsViewProps) {
 
   const loadCatalog = useCallback(async () => {
     try {
-      const res = await fetchReportCatalog({ report_type: typeFilter, search });
+      const res = await fetchReportCatalog({
+        report_type: typeFilter,
+        search,
+        batch_id: batchFilter,
+      });
       setItems(res.items);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load reports.");
     }
-  }, [typeFilter, search]);
+  }, [typeFilter, search, batchFilter]);
 
   const loadReviews = useCallback(async () => {
     try {

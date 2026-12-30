@@ -1,0 +1,65 @@
+{
+  "executed_at": "2026-12-30T17:02:39.039Z",
+  "frontend_url": "http://127.0.0.1:5173",
+  "detected_model_code": "MDL-F1BE3E12",
+  "detected_workflow_code": "AGT-7EB06CAA",
+  "matched_agents_count": 7,
+  "checks": {
+    "noPhaseLabels": true,
+    "analystHidesAdminTabs": true,
+    "reviewerHidesAdminTabs": true,
+    "adminSeesAllTabs": true,
+    "mlPopulatedOnSelectedBatch": true,
+    "mlBatchSwitchClearsStaleModel": true,
+    "exactlySevenAgentNodes": true,
+    "allSevenAgentsExecutedWithoutSkipped": true,
+    "agentsBatchSwitchClearsStaleWorkflow": true,
+    "guidedDemoAll10Steps": true,
+    "downloadPdfOk": true
+  },
+  "vps": [
+    {
+      "label": "1920",
+      "overflow": false,
+      "scrollWidth": 1920,
+      "innerWidth": 1920,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "1440",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "1366",
+      "overflow": false,
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "768",
+      "overflow": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "390",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    }
+  ],
+  "errors": [],
+  "failedRequests": [],
+  "overflowIssues": []
+}

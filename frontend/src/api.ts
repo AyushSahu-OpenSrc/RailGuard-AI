@@ -808,10 +808,12 @@ export async function approveAgentWorkflow(
 export async function fetchReportCatalog(params: {
   report_type?: string;
   search?: string;
+  batch_id?: string;
 }): Promise<{ items: ReportCatalogItem[]; total: number; disclaimer: string }> {
   const qs = new URLSearchParams();
   if (params.report_type && params.report_type !== "ALL") qs.set("report_type", params.report_type);
   if (params.search?.trim()) qs.set("search", params.search.trim());
+  if (params.batch_id && params.batch_id !== "ALL") qs.set("batch_id", params.batch_id);
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
   return apiRequest(`/api/v1/reports/catalog${suffix}`);
 }

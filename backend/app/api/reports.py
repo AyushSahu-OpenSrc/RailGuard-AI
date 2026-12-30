@@ -633,6 +633,7 @@ def list_report_catalog(
     db: DbDep,
     report_type: str | None = Query(default=None),
     search: str | None = Query(default=None),
+    batch_id: str | None = Query(default=None),
 ) -> dict[str, Any]:
     """Unified searchable catalog of provenance, comparison, trend, and ML reports."""
     allowed = _allowed_divisions(user)
@@ -649,6 +650,7 @@ def list_report_catalog(
         items.append(
             {
                 "id": b.id,
+                "batch_id": b.id,
                 "report_type": "provenance",
                 "code": b.batch_code,
                 "title": b.name,
@@ -671,6 +673,7 @@ def list_report_catalog(
         items.append(
             {
                 "id": c.id,
+                "batch_id": c.dataset_batch_id,
                 "report_type": "comparison",
                 "code": c.comparison_code,
                 "title": f"Comparison ({c.algorithm})",
@@ -694,6 +697,7 @@ def list_report_catalog(
         items.append(
             {
                 "id": t.id,
+                "batch_id": t.dataset_batch_id,
                 "report_type": "trend",
                 "code": t.analysis_code,
                 "title": f"Trend Analysis ({t.grouping_mode})",
@@ -719,6 +723,7 @@ def list_report_catalog(
         items.append(
             {
                 "id": m.id,
+                "batch_id": m.training_batch_id,
                 "report_type": "model",
                 "code": m.model_code,
                 "title": f"ML Forecast ({m.algorithm_name})",
@@ -736,6 +741,8 @@ def list_report_catalog(
         )
 
     items.sort(key=lambda r: r["created_at"], reverse=True)
+    if batch_id and batch_id != "ALL":
+        items = [i for i in items if i.get("batch_id") == batch_id]
     if report_type and report_type != "ALL":
         items = [i for i in items if i["report_type"] == report_type]
     if search:

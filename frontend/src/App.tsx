@@ -1052,7 +1052,11 @@ export function App() {
                 />
               )}
               {activeView === "reports" && user.permissions.includes("analysis:read") && (
-                <ReportsView user={user} initialSearch={selectedBatchCode} />
+                <ReportsView
+                  user={user}
+                  initialBatchId={selectedBatchId ?? selectedTwinBatchId}
+                  initialSearch={selectedBatchCode}
+                />
               )}
               {activeView === "help_demo" && (
                 <HelpDemoView
