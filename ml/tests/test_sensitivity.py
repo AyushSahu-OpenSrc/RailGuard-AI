@@ -54,3 +54,22 @@ def test_sensitivity_experiments_reproducible_and_monotonic_missingness() -> Non
     )
     # Temporal holdout must return 4 benchmarked models
     assert len(res_a["temporal_holdout"]["models"]) == 4
+
+
+def test_temporal_pairs_no_future_exposure_leakage() -> None:
+    from dataclasses import replace
+
+    from railguard_ml.sensitivity import _build_temporal_pairs
+
+    pts = _make_synthetic_points(n_tracks=6, n_runs=5)
+    base_pairs = _build_temporal_pairs(pts, allow_future_exposure=False)
+    # Every pair must have delta_exposure == 0.0 when future exposure is disallowed
+    assert all(p[3][3] == 0.0 for p in base_pairs)
+
+    # Mutating future exposure on the latest run must NOT alter any pair features
+    max_seq = max(p.run_sequence for p in pts)
+    mutated = [
+        replace(p, exposure_index=9999.0) if p.run_sequence == max_seq else p for p in pts
+    ]
+    mut_pairs = _build_temporal_pairs(mutated, allow_future_exposure=False)
+    assert [p[3] for p in base_pairs] == [p[3] for p in mut_pairs]

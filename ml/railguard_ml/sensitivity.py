@@ -24,7 +24,6 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from railguard_ml.forecasting import (
     ForecastInputPoint,
-    _build_supervised_pairs,
     train_and_evaluate_suite,
 )
 
@@ -100,20 +99,78 @@ def _evaluate_perturbed(
     )
 
 
+def _build_temporal_pairs(
+    points: list[ForecastInputPoint],
+    *,
+    allow_future_exposure: bool = False,
+) -> list[tuple[int, int, float, list[float], float]]:
+    """Build supervised pairs ordered by target observation timestamp with zero future leakage.
+
+    By default `delta_exposure` is set to 0.0 so future exposure is NEVER leaked into
+    chronological holdout or rolling-origin backtesting unless explicitly supplied as a
+    hypothetical forecast input.
+    """
+    by_track: dict[str, list[ForecastInputPoint]] = defaultdict(list)
+    for pt in points:
+        if pt.is_duplicate_flag or pt.size_index is None:
+            continue
+        by_track[pt.track_key].append(pt)
+
+    out: list[tuple[int, int, float, list[float], float]] = []
+    for raw in by_track.values():
+        ordered = sorted(raw, key=lambda p: (p.run_date, p.run_sequence, p.obs_id))
+        for i in range(len(ordered) - 1):
+            curr = ordered[i]
+            nxt = ordered[i + 1]
+            assert curr.size_index is not None and nxt.size_index is not None
+            prev_delta = (
+                (curr.size_index - (ordered[i - 1].size_index or curr.size_index)) if i > 0 else 0.0
+            )
+            if (
+                allow_future_exposure
+                and curr.exposure_index is not None
+                and nxt.exposure_index is not None
+            ):
+                d_exp = max(0.0, nxt.exposure_index - curr.exposure_index)
+            else:
+                d_exp = 0.0
+            curr_amp = curr.amplitude_index if curr.amplitude_index is not None else 50.0
+            feats = [
+                float(curr.size_index),
+                float(curr_amp),
+                float(prev_delta),
+                float(d_exp),
+                float(curr.run_sequence),
+                1.0 if curr.zone_label == "WELD_ZONE" else 0.0,
+                1.0 if curr.defect_family == "TRANSVERSE_SIM" else 0.0,
+                1.0 if curr.defect_family == "WELD_INCLUSION_SIM" else 0.0,
+            ]
+            out.append(
+                (
+                    curr.run_sequence,
+                    nxt.run_sequence,
+                    nxt.run_date.timestamp(),
+                    feats,
+                    float(nxt.size_index),
+                )
+            )
+    return out
+
+
 def _run_temporal_holdout(
     points: list[ForecastInputPoint], seed: int
 ) -> tuple[list[TemporalModelMetric], int, int]:
-    """Train on earlier inspection sequences and evaluate on the latest held-out step."""
-    pairs, _, _, _ = _build_supervised_pairs(points)
+    """Train strictly on target timestamps before cutoff and test on the latest target date."""
+    pairs = _build_temporal_pairs(points, allow_future_exposure=False)
     if len(pairs) < 12:
         return [], 0, 0
 
-    seqs = sorted({int(feats[4]) for _, feats, _ in pairs})
-    if len(seqs) < 2:
+    target_dates = sorted({p[2] for p in pairs})
+    if len(target_dates) < 2:
         return [], 0, 0
-    cutoff = seqs[-1]
-    train_pairs = [(f, y) for _, f, y in pairs if int(f[4]) < cutoff]
-    test_pairs = [(f, y) for _, f, y in pairs if int(f[4]) == cutoff]
+    cutoff_ts = target_dates[-1]
+    train_pairs = [(f, y) for _, _, t_ts, f, y in pairs if t_ts < cutoff_ts]
+    test_pairs = [(f, y) for _, _, t_ts, f, y in pairs if t_ts == cutoff_ts]
     if len(train_pairs) < 6 or len(test_pairs) < 3:
         return [], len(train_pairs), len(test_pairs)
 
@@ -276,13 +333,14 @@ def run_sensitivity_experiments(
     # 5. Chronological temporal holdout (earliest sequences -> latest sequence)
     temporal_metrics, temp_train_n, temp_test_n = _run_temporal_holdout(points, random_seed)
 
-    # 6. Rolling-origin chronological backtesting (zero future target leakage)
-    pairs_all, _, _, _ = _build_supervised_pairs(points)
-    all_seqs = sorted({int(f[4]) for _, f, _ in pairs_all})
+    # 6. Rolling-origin chronological backtesting (target timestamp, zero future exposure leakage)
+    pairs_all = _build_temporal_pairs(points, allow_future_exposure=False)
+    all_target_ts = sorted({p[2] for p in pairs_all})
     rolling_origin: list[dict[str, Any]] = []
-    for cutoff in all_seqs[2:]:
-        tr = [(f, y) for _, f, y in pairs_all if int(f[4]) < cutoff]
-        te = [(f, y) for _, f, y in pairs_all if int(f[4]) == cutoff]
+    for idx_cut in range(2, len(all_target_ts)):
+        cutoff_ts = all_target_ts[idx_cut]
+        tr = [(f, y) for _, _, t_ts, f, y in pairs_all if t_ts < cutoff_ts]
+        te = [(f, y) for _, _, t_ts, f, y in pairs_all if t_ts == cutoff_ts]
         if len(tr) < 8 or len(te) < 4:
             continue
         x_tr = np.array([f for f, _ in tr], dtype=float)
@@ -292,9 +350,10 @@ def run_sensitivity_experiments(
         lr = LinearRegression().fit(x_tr, y_tr)
         lr_rmse = float(math.sqrt(mean_squared_error(y_te, lr.predict(x_te))))
         base_rmse = float(math.sqrt(mean_squared_error(y_te, x_te[:, 0])))
+        cutoff_seq = max(t_seq for _, t_seq, t_ts, _, _ in pairs_all if t_ts == cutoff_ts)
         rolling_origin.append(
             {
-                "cutoff_sequence": cutoff,
+                "cutoff_sequence": cutoff_seq,
                 "train_pairs": len(tr),
                 "test_pairs": len(te),
                 "persistence_rmse": round(base_rmse, 4),

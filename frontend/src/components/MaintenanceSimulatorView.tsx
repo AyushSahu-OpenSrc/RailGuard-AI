@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError, fetchDatasets, fetchTwinSpecimens } from "../api";
 import type { AppView, DatasetBatch, TwinSpecimenItem } from "../types";
 import { AlertBanner, EmptyState, GlassCard, StatusBadge } from "./ui";
+import { fitOls } from "../simulatorMath";
 
 interface MaintenanceSimulatorViewProps {
   initialBatchId?: string | null;
@@ -10,68 +11,6 @@ interface MaintenanceSimulatorViewProps {
   onBatchChange?: (batchId: string) => void;
   onSpecimenChange?: (specimenId: string, specimenCode: string) => void;
   onNavigate?: (view: AppView) => void;
-}
-
-interface OlsFit {
-  slope: number;
-  intercept: number;
-  xMean: number;
-  sxx: number;
-  residualStd: number;
-  n: number;
-  statisticalInterval: boolean;
-  patternLabel: "Accelerating" | "Increasing" | "Stable" | "Decreasing" | "Noisy";
-}
-
-function fitOls(timeline: { run_sequence: number; size_index: number }[]): OlsFit | null {
-  const n = timeline.length;
-  if (n < 2) return null;
-  const xs = timeline.map((p) => p.run_sequence);
-  const ys = timeline.map((p) => p.size_index);
-  const xMean = xs.reduce((a, b) => a + b, 0) / n;
-  const yMean = ys.reduce((a, b) => a + b, 0) / n;
-  let sxx = 0;
-  let sxy = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = xs[i]! - xMean;
-    sxx += dx * dx;
-    sxy += dx * (ys[i]! - yMean);
-  }
-  if (sxx <= 1e-9) return null;
-  const slope = sxy / sxx;
-  const intercept = yMean - slope * xMean;
-  let sse = 0;
-  for (let i = 0; i < n; i++) {
-    const err = ys[i]! - (intercept + slope * xs[i]!);
-    sse += err * err;
-  }
-  const df = Math.max(1, n - 2);
-  const residualStd = n > 2 ? Math.sqrt(sse / df) : 0;
-
-  // Check simple second-half vs first-half slope for acceleration hint
-  let accel = false;
-  if (n >= 4) {
-    const mid = Math.floor(n / 2);
-    const s1 = (ys[mid]! - ys[0]!) / Math.max(1, xs[mid]! - xs[0]!);
-    const s2 = (ys[n - 1]! - ys[mid]!) / Math.max(1, xs[n - 1]! - xs[mid]!);
-    accel = s2 > s1 + 1.2 && slope > 0.35;
-  }
-  let patternLabel: OlsFit["patternLabel"] = "Stable";
-  if (accel) patternLabel = "Accelerating";
-  else if (residualStd > 8.5 && Math.abs(slope) < 2.0) patternLabel = "Noisy";
-  else if (slope < -0.35) patternLabel = "Decreasing";
-  else if (slope > 0.35) patternLabel = "Increasing";
-
-  return {
-    slope,
-    intercept,
-    xMean,
-    sxx,
-    residualStd,
-    n,
-    statisticalInterval: n >= 4 && residualStd > 0,
-    patternLabel,
-  };
 }
 
 export function MaintenanceSimulatorView({
