@@ -5,14 +5,18 @@ import { AccountMfaView } from "./components/AccountMfaView";
 import { AdminAccessView } from "./components/AdminAccessView";
 import { AdminAuditView } from "./components/AdminAuditView";
 import { AuthViews } from "./components/AuthViews";
+import { DatasetsView } from "./components/DatasetsView";
 import {
   AuditIcon,
+  DatabaseIcon,
+  HistoryIcon,
   LockIcon,
   LogoutIcon,
   MenuIcon,
   ShieldIcon,
   UsersIcon,
 } from "./components/Icons";
+import { InspectionHistoryView } from "./components/InspectionHistoryView";
 import { SecurityOverview } from "./components/SecurityOverview";
 import type { ApiMeta, AppView, UserProfile } from "./types";
 
@@ -24,6 +28,8 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: "overview", label: "Security Overview" },
+  { id: "datasets", label: "Datasets & Provenance", requiredPermission: "analysis:read" },
+  { id: "history", label: "Inspection History", requiredPermission: "analysis:read" },
   { id: "account", label: "Account & MFA" },
   { id: "admin_users", label: "Access Management", requiredPermission: "admin:users:read" },
   { id: "admin_audit", label: "Audit Log", requiredPermission: "admin:audit:read" },
@@ -31,6 +37,8 @@ const NAV_ITEMS: NavItem[] = [
 
 const VIEW_TITLES: Record<AppView, string> = {
   overview: "Zero Trust Security Overview",
+  datasets: "Dataset Management & Provenance",
+  history: "Synthetic USFD Inspection History",
   account: "Account, MFA & Active Sessions",
   admin_users: "Access & Scope Management",
   admin_audit: "Tamper-Evident Audit Log",
@@ -38,6 +46,8 @@ const VIEW_TITLES: Record<AppView, string> = {
 
 function renderNavIcon(id: AppView) {
   if (id === "overview") return <ShieldIcon className="h-4 w-4" />;
+  if (id === "datasets") return <DatabaseIcon className="h-4 w-4" />;
+  if (id === "history") return <HistoryIcon className="h-4 w-4" />;
   if (id === "account") return <LockIcon className="h-4 w-4" />;
   if (id === "admin_users") return <UsersIcon className="h-4 w-4" />;
   return <AuditIcon className="h-4 w-4" />;
@@ -48,6 +58,7 @@ export function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [initializing, setInitializing] = useState(true);
   const [activeView, setActiveView] = useState<AppView>("overview");
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const refreshProfile = useCallback(async () => {
@@ -107,7 +118,7 @@ export function App() {
         </span>
       </div>
       <span className="font-medium text-rg-muted">
-        Phase 03 · Zero Trust Security Core {meta ? `· v${meta.version}` : ""}
+        Phase 04 · Data Schema & Synthetic Fixtures {meta ? `· v${meta.version}` : ""}
       </span>
     </div>
   );
@@ -244,6 +255,18 @@ export function App() {
 
           <main className="pb-6">
             {activeView === "overview" && <SecurityOverview user={user} />}
+            {activeView === "datasets" && user.permissions.includes("analysis:read") && (
+              <DatasetsView
+                user={user}
+                onOpenHistory={(batchId) => {
+                  setSelectedBatchId(batchId);
+                  setActiveView("history");
+                }}
+              />
+            )}
+            {activeView === "history" && user.permissions.includes("analysis:read") && (
+              <InspectionHistoryView initialBatchId={selectedBatchId} />
+            )}
             {activeView === "account" && (
               <AccountMfaView
                 user={user}

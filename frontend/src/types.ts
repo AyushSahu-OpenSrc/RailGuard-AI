@@ -91,4 +91,104 @@ export interface AuditVerifyResponse {
   head_hash: string;
 }
 
-export type AppView = "overview" | "account" | "admin_users" | "admin_audit";
+export type AppView =
+  | "overview"
+  | "datasets"
+  | "history"
+  | "account"
+  | "admin_users"
+  | "admin_audit";
+
+export interface DataQualitySummary {
+  total_observations: number;
+  complete_observations: number;
+  missing_size_count: number;
+  missing_amplitude_count: number;
+  unlinked_specimen_count: number;
+  duplicate_candidate_count: number;
+  historical_snapshots_count: number;
+  completeness_pct: number;
+  issues_present: boolean;
+}
+
+export interface DatasetBatch {
+  id: string;
+  batch_code: string;
+  name: string;
+  data_source_type: "synthetic" | "authorized";
+  schema_version: string;
+  generator_version: string;
+  random_seed: number | null;
+  division_scopes: string[];
+  parameters_json: Record<string, unknown>;
+  quality_summary_json: Partial<DataQualitySummary>;
+  record_count: number;
+  disclaimer: string;
+  created_by_user_id: string | null;
+  created_at: string;
+}
+
+export interface InspectionRun {
+  id: string;
+  run_code: string;
+  division_scope: string;
+  run_sequence: number;
+  run_date: string;
+  inspection_mode: string;
+  operator_label: string;
+  exposure_index: number | null;
+  data_source_type: string;
+  notes: string;
+}
+
+export interface Specimen {
+  id: string;
+  specimen_code: string;
+  division_scope: string;
+  specimen_type: string;
+  corridor_label: string;
+  chainage_index: number;
+  rail_side: string;
+  data_source_type: string;
+  metadata_json: Record<string, unknown>;
+}
+
+export interface DefectObservation {
+  id: string;
+  obs_code: string;
+  inspection_run_id: string;
+  run_code: string | null;
+  run_sequence: number | null;
+  specimen_id: string | null;
+  specimen_code: string | null;
+  track_defect_uid: string | null;
+  division_scope: string;
+  chainage_index: number;
+  zone_label: string;
+  defect_family: string;
+  severity_label: string;
+  size_index: number | null;
+  amplitude_index: number | null;
+  is_duplicate_flag: boolean;
+  has_missing_data_flag: boolean;
+  raw_payload_hash: string;
+  data_source_type: string;
+}
+
+export interface MaintenanceRecord {
+  id: string;
+  record_code: string;
+  specimen_id: string;
+  division_scope: string;
+  action_type: string;
+  action_date: string;
+  outcome_notes: string;
+  data_source_type: string;
+}
+
+export interface SpecimenHistory {
+  specimen: Specimen;
+  observations: DefectObservation[];
+  maintenance_records: MaintenanceRecord[];
+  disclaimer: string;
+}

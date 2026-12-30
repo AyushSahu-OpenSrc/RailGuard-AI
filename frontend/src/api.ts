@@ -3,11 +3,15 @@ import type {
   AuditEvent,
   AuditVerifyResponse,
   AuthSessionResponse,
+  DatasetBatch,
+  DefectObservation,
+  InspectionRun,
   MfaConfirmResponse,
   MfaSetupResponse,
   Role,
   ScopeCheckResponse,
   SessionItem,
+  SpecimenHistory,
   UserProfile,
 } from "./types";
 
@@ -264,4 +268,82 @@ export async function adminFetchAuditEvents(params: {
 
 export async function adminVerifyAuditChain(): Promise<AuditVerifyResponse> {
   return apiRequest<AuditVerifyResponse>("/api/v1/admin/audit-events/verify");
+}
+
+export async function fetchDatasets(): Promise<DatasetBatch[]> {
+  return apiRequest<DatasetBatch[]>("/api/v1/datasets");
+}
+
+export async function generateSyntheticDataset(payload: {
+  name: string;
+  random_seed: number;
+  division_scopes: string[];
+  specimen_count: number;
+  run_count: number;
+  missing_value_count: number;
+  duplicate_record_count: number;
+}): Promise<DatasetBatch> {
+  return apiRequest<DatasetBatch>("/api/v1/datasets/generate-synthetic", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchBatchRuns(batchId: string): Promise<InspectionRun[]> {
+  return apiRequest<InspectionRun[]>(`/api/v1/datasets/${encodeURIComponent(batchId)}/runs`);
+}
+
+export async function fetchBatchObservations(
+  batchId: string,
+  params: {
+    division?: string;
+    defect_family?: string;
+    severity_label?: string;
+    issue_filter?: string;
+  } = {},
+): Promise<DefectObservation[]> {
+  const qs = new URLSearchParams({ limit: "200" });
+  if (params.division) qs.set("division", params.division);
+  if (params.defect_family) qs.set("defect_family", params.defect_family);
+  if (params.severity_label) qs.set("severity_label", params.severity_label);
+  if (params.issue_filter) qs.set("issue_filter", params.issue_filter);
+  return apiRequest<DefectObservation[]>(
+    `/api/v1/datasets/${encodeURIComponent(batchId)}/observations?${qs.toString()}`,
+  );
+}
+
+export async function fetchSpecimenHistory(specimenId: string): Promise<SpecimenHistory> {
+  return apiRequest<SpecimenHistory>(
+    `/api/v1/datasets/specimens/${encodeURIComponent(specimenId)}/history`,
+  );
+}
+
+export async function downloadDatasetExport(
+  batchId: string,
+  batchCode: string,
+  format: "csv" | "json",
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE}/api/v1/datasets/${encodeURIComponent(batchId)}/export?format=${format}`,
+    { method: "GET", credentials: "include" },
+  );
+  if (!response.ok) {
+    throw new ApiError(`Export failed (HTTP ${response.status}).`, response.status);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${batchCode}_synthetic.${format}`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function deleteDatasetBatch(batchId: string): Promise<{ message: string }> {
+  return apiRequest<{ status: string; message: string }>(
+    `/api/v1/datasets/${encodeURIComponent(batchId)}`,
+    { method: "DELETE" },
+  );
 }

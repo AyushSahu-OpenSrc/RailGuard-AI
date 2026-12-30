@@ -133,7 +133,9 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     await waitFor(() => {
       expect(screen.getByText("Zero Trust Security Overview")).toBeInTheDocument();
     });
-    // Admin sees admin navigation items
+    // Admin sees admin & dataset navigation items
+    expect(screen.getByRole("button", { name: /datasets & provenance/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /inspection history/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /access management/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /audit log/i })).toBeInTheDocument();
   });
@@ -163,6 +165,8 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     await waitFor(() => {
       expect(screen.getByText("Zero Trust Security Overview")).toBeInTheDocument();
     });
+    expect(screen.queryByRole("button", { name: /datasets & provenance/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /inspection history/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /access management/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /audit log/i })).not.toBeInTheDocument();
 
@@ -196,5 +200,56 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     fireEvent.click(screen.getByRole("button", { name: /^create account$/i }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(/do not match/i);
+  });
+
+  it("renders synthetic dataset provenance and quality panel for authorized users", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/meta")) return makeResponse(200, META_FIXTURE);
+      if (url.endsWith("/api/v1/auth/me")) return makeResponse(200, ADMIN_FIXTURE);
+      if (url.endsWith("/api/v1/security/divisions")) return makeResponse(200, ["NR", "CR"]);
+      if (url.endsWith("/api/v1/datasets")) {
+        return makeResponse(200, [
+          {
+            id: "batch-1",
+            batch_code: "SYN-202607-ABC123",
+            name: "Demo Fixture Alpha",
+            data_source_type: "synthetic",
+            schema_version: "1.0.0",
+            generator_version: "0.4.0",
+            random_seed: 202607,
+            division_scopes: ["NR", "CR"],
+            parameters_json: { specimen_count: 8, run_count: 4 },
+            quality_summary_json: {
+              total_observations: 34,
+              complete_observations: 29,
+              missing_size_count: 1,
+              missing_amplitude_count: 1,
+              unlinked_specimen_count: 1,
+              duplicate_candidate_count: 2,
+              historical_snapshots_count: 34,
+              completeness_pct: 85.29,
+              issues_present: true,
+            },
+            record_count: 34,
+            disclaimer: "SYNTHETIC RESEARCH DATA ONLY",
+            created_by_user_id: "user-admin-1",
+            created_at: "2026-12-30T05:00:00Z",
+          },
+        ]);
+      }
+      return makeResponse(200, []);
+    });
+
+    render(<App />);
+    await waitFor(() => screen.getByRole("button", { name: /datasets & provenance/i }));
+    fireEvent.click(screen.getByRole("button", { name: /datasets & provenance/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Demo Fixture Alpha")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Dataset Provenance")).toBeInTheDocument();
+    expect(screen.getByText("Data Quality Validation")).toBeInTheDocument();
+    expect(screen.getAllByText("85.3%").length).toBeGreaterThanOrEqual(1);
   });
 });

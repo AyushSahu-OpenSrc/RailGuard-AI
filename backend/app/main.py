@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.auth import router as auth_router
+from app.api.datasets import router as datasets_router
 from app.api.health import router as health_router
 from app.api.security_admin import router as security_admin_router
 from app.core.config import Settings, get_settings
@@ -169,6 +170,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(security_admin_router)
+    app.include_router(datasets_router)
     return app
 
 
