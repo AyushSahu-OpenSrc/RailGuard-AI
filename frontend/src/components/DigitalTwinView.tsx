@@ -87,11 +87,18 @@ function createRailViewport(
   controls.maxDistance = 10.5;
   controls.target.set(0, 0, 0);
 
-  if (options.onCameraMove) {
-    controls.addEventListener("change", () => {
-      options.onCameraMove?.(camera.position, controls.target);
-    });
-  }
+  const writeCamAttr = (pos: THREE.Vector3) => {
+    container.setAttribute(
+      "data-cam-pos",
+      `${pos.x.toFixed(2)},${pos.y.toFixed(2)},${pos.z.toFixed(2)}`,
+    );
+  };
+  writeCamAttr(camera.position);
+
+  controls.addEventListener("change", () => {
+    writeCamAttr(camera.position);
+    options.onCameraMove?.(camera.position, controls.target);
+  });
 
   // Three-point studio lighting + soft hemisphere bounce
   const hemi = new THREE.HemisphereLight(0xffffff, 0xe0e7ff, 0.72);

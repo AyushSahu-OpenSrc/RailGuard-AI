@@ -1,0 +1,199 @@
+{
+  "executed_at": "2026-12-30T18:31:32.278Z",
+  "total_checks": 15,
+  "passed_checks": 15,
+  "navPerf": {
+    "ttfbMs": 137,
+    "domContentLoadedMs": 1907,
+    "loadEventMs": 1913
+  },
+  "heapMb": 68.86,
+  "cameraSyncTelemetry": {
+    "camBeforeBase": "3.90,2.25,4.50",
+    "camBeforeCurr": "3.90,2.25,4.50",
+    "camAfterBase": "-4.00,-1.28,4.01",
+    "camAfterCurr": "-4.00,-1.28,4.01"
+  },
+  "selectedModelCode": "MDL-F1BE3E12",
+  "selectedWorkflowCode": "AGT-7EB06CAA",
+  "agentNodes": [
+    {
+      "name": "Data Validation Agent",
+      "status": "WARNING"
+    },
+    {
+      "name": "Historical Comparison Agent",
+      "status": "COMPLETED"
+    },
+    {
+      "name": "Prediction Analysis Agent",
+      "status": "COMPLETED"
+    },
+    {
+      "name": "Digital Twin Research Agent",
+      "status": "COMPLETED"
+    },
+    {
+      "name": "Uncertainty Assessment Agent",
+      "status": "COMPLETED"
+    },
+    {
+      "name": "Human Review Coordination Agent",
+      "status": "WARNING"
+    },
+    {
+      "name": "Technical Reporting Agent",
+      "status": "COMPLETED"
+    }
+  ],
+  "judgeSteps": [
+    {
+      "step": 1,
+      "indicator": "1 / 11",
+      "heading": "Research & Zero Trust Overview",
+      "batchBadge": "SYN-303-DBAD97"
+    },
+    {
+      "step": 2,
+      "indicator": "2 / 11",
+      "heading": "Dataset Management & Provenance",
+      "batchBadge": "SYN-303-DBAD97"
+    },
+    {
+      "step": 3,
+      "indicator": "3 / 11",
+      "heading": "Synthetic USFD Inspection History",
+      "batchBadge": "SYN-303-DBAD97"
+    },
+    {
+      "step": 4,
+      "indicator": "4 / 11",
+      "heading": "Run-on-Run Comparison & Matching",
+      "batchBadge": "SYN-303-DBAD97"
+    },
+    {
+      "step": 5,
+      "indicator": "5 / 11",
+      "heading": "Defect Growth Trends & Change Detection",
+      "batchBadge": "SYN-303-DBAD97"
+    },
+    {
+      "step": 6,
+      "indicator": "6 / 11",
+      "heading": "AI/ML Research Prediction Engine",
+      "batchBadge": "SYN-303-DBAD97"
+    },
+    {
+      "step": 7,
+      "indicator": "7 / 11",
+      "heading": "Interactive Virtual Rail & Weld Digital Twin",
+      "batchBadge": "SYN-303-DBAD97"
+    },
+    {
+      "step": 8,
+      "indicator": "8 / 11",
+      "heading": "Bounded Agentic AI Orchestration",
+      "batchBadge": "SYN-303-DBAD97"
+    },
+    {
+      "step": 9,
+      "indicator": "9 / 11",
+      "heading": "Research Evidence Explorer & PS 07 Traceability",
+      "batchBadge": "SYN-303-DBAD97"
+    },
+    {
+      "step": 10,
+      "indicator": "10 / 11",
+      "heading": "Research Reports & Human Review Console",
+      "batchBadge": "SYN-303-DBAD97"
+    },
+    {
+      "step": 11,
+      "indicator": "11 / 11",
+      "heading": "Help, Documentation & Guided Demo",
+      "batchBadge": "SYN-303-DBAD97"
+    }
+  ],
+  "traceRowsCount": 10,
+  "pdfCheckDetail": {
+    "filename": "MDL-F1BE3E12_model.pdf",
+    "pdfSizeBytes": 52731,
+    "hasBatch": true,
+    "hasModel": true,
+    "hasWorkflow": true,
+    "noSkipped": true
+  },
+  "a11yAudit": {
+    "hasHeader": true,
+    "hasMain": true,
+    "hasAside": true,
+    "h1Text": "Research & Zero Trust Overview",
+    "unlabeledButtons": 0
+  },
+  "checks": {
+    "landingShowsReact18": true,
+    "sessionRestoredAfterRefresh": true,
+    "judgeAll11StepsVerified": true,
+    "dual3dCameraSyncVerified": true,
+    "batchSwitchClearsStaleOk": true,
+    "mlRmseLabelFixed": true,
+    "modelCardOk": true,
+    "evidenceExplorerWorks": true,
+    "sevenDistinctAgentsNonSkipped": true,
+    "reportsNoStaleSearchWithBatchId": true,
+    "pdfTextVerified": true,
+    "guidedAll10": true,
+    "a11yLandmarksOk": true,
+    "noConsoleErrors": true,
+    "noOverflowAcross5Viewports": true
+  },
+  "vps": [
+    {
+      "label": "1920",
+      "scrollWidth": 1920,
+      "innerWidth": 1920,
+      "overflow": false,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "1440",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflow": false,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "1366",
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": false,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "768",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    },
+    {
+      "label": "390",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflow": false,
+      "bodyLum": 0.971,
+      "asideLum": 1
+    }
+  ],
+  "errors": [],
+  "expectedAuthProbeErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "failedRequests": [],
+  "overflowIssues": []
+}

@@ -39,8 +39,7 @@ import { SecurityOverview } from "./components/SecurityOverview";
 import { StatusBadge } from "./components/ui";
 import { ensureGuidedDemoReady, GUIDED_WORKFLOW_STEPS } from "./guidedDemo";
 import { JudgeDemoMode } from "./components/JudgeDemoMode";
-import { fetchDashboardSummary } from "./api";
-import type { ApiMeta, AppView, DashboardSummary, UserProfile } from "./types";
+import type { ApiMeta, AppView, UserProfile } from "./types";
 
 const ComparisonDashboardView = lazy(() =>
   import("./components/ComparisonDashboardView").then((m) => ({
@@ -55,6 +54,7 @@ const TrendAnalysisView = lazy(() =>
 const PredictionsView = lazy(() => import("./components/PredictionsView"));
 const DigitalTwinView = lazy(() => import("./components/DigitalTwinView"));
 const AgentsView = lazy(() => import("./components/AgentsView"));
+const EvidenceExplorerView = lazy(() => import("./components/EvidenceExplorerView"));
 const ReportsView = lazy(() => import("./components/ReportsView"));
 const HelpDemoView = lazy(() => import("./components/HelpDemoView"));
 
@@ -128,6 +128,12 @@ const NAV_ITEMS: NavItem[] = [
     requiredPermission: "analysis:read",
   },
   {
+    id: "evidence",
+    label: "Evidence Explorer",
+    group: "Research Pipeline",
+    requiredPermission: "analysis:read",
+  },
+  {
     id: "reports",
     label: "Reports & Reviews",
     group: "Research Pipeline",
@@ -170,6 +176,7 @@ const VIEW_TITLES: Record<AppView, string> = {
   predictions: "AI/ML Research Prediction Engine",
   digital_twin: "Interactive Virtual Rail & Weld Digital Twin",
   agents: "Bounded Agentic AI Orchestration",
+  evidence: "Research Evidence Explorer & PS 07 Traceability",
   reports: "Research Reports & Human Review Console",
   help_demo: "Help, Documentation & Guided Demo",
   datasets: "Dataset Management & Provenance",
@@ -190,6 +197,7 @@ function renderNavIcon(id: AppView) {
   if (id === "predictions") return <BrainIcon className={cls} />;
   if (id === "digital_twin") return <CubeIcon className={cls} />;
   if (id === "agents") return <BotIcon className={cls} />;
+  if (id === "evidence") return <DatabaseIcon className={cls} />;
   if (id === "reports") return <ReportIcon className={cls} />;
   if (id === "help_demo") return <HelpIcon className={cls} />;
   if (id === "datasets") return <DatabaseIcon className={cls} />;
@@ -221,7 +229,6 @@ export function App() {
   const [guidedStepIdx, setGuidedStepIdx] = useState<number | null>(null);
   const [judgeOpen, setJudgeOpen] = useState(false);
   const [judgeStepIdx, setJudgeStepIdx] = useState(0);
-  const [judgeSummary, setJudgeSummary] = useState<DashboardSummary | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
   const [demoProgress, setDemoProgress] = useState<string | null>(null);
   const headerActionsRef = useRef<HTMLDivElement>(null);
@@ -297,9 +304,6 @@ export function App() {
     setJudgeOpen(true);
     setJudgeStepIdx(0);
     setGuidedStepIdx(null);
-    if (user && !judgeSummary) {
-      fetchDashboardSummary().then(setJudgeSummary).catch(() => null);
-    }
     if (user && !selectedBatchId && !selectedTwinBatchId) {
       try {
         const res = await ensureGuidedDemoReady(user, () => {});
@@ -308,7 +312,7 @@ export function App() {
         // Non-blocking: Judge Mode still walks through live pages
       }
     }
-  }, [user, judgeSummary, selectedBatchId, selectedTwinBatchId, syncSelectedBatch]);
+  }, [user, selectedBatchId, selectedTwinBatchId, syncSelectedBatch]);
 
   const handleSignedOut = useCallback(() => {
     clearClientCsrf();
@@ -1052,6 +1056,19 @@ export function App() {
                   onBatchChange={(bid) => syncSelectedBatch(bid, null)}
                 />
               )}
+              {activeView === "evidence" && user.permissions.includes("analysis:read") && (
+                <EvidenceExplorerView
+                  initialBatchId={selectedBatchId ?? selectedTwinBatchId}
+                  onBatchChange={(bid) => syncSelectedBatch(bid, null)}
+                  onNavigate={(view) => setActiveView(view)}
+                  onOpenTwinSpecimen={(specimenId, batchId, specimenCode) => {
+                    syncSelectedBatch(batchId, null);
+                    setSelectedTwinSpecimenId(specimenId);
+                    setSelectedSpecimenCode(specimenCode);
+                    setActiveView("digital_twin");
+                  }}
+                />
+              )}
               {activeView === "reports" && user.permissions.includes("analysis:read") && (
                 <ReportsView
                   user={user}
@@ -1106,7 +1123,6 @@ export function App() {
         onStepChange={setJudgeStepIdx}
         onClose={() => setJudgeOpen(false)}
         onNavigate={(view) => setActiveView(view)}
-        summary={judgeSummary}
         activeBatchId={selectedBatchId ?? selectedTwinBatchId}
         activeBatchCode={selectedBatchCode}
       />

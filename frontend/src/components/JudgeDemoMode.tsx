@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 
-import type { AppView, DashboardSummary } from "../types";
+import {
+  fetchAgentWorkflows,
+  fetchComparisons,
+  fetchDatasets,
+  fetchModelVersions,
+  fetchTrendRuns,
+} from "../api";
+import type { AppView } from "../types";
 import { StatusBadge } from "./ui";
 
 interface JudgeDemoModeProps {
@@ -9,9 +16,23 @@ interface JudgeDemoModeProps {
   onStepChange: (idx: number) => void;
   onClose: () => void;
   onNavigate: (view: AppView) => void;
-  summary: DashboardSummary | null;
   activeBatchId: string | null;
   activeBatchCode: string | null;
+}
+
+interface ScopedStats {
+  batchCode: string | null;
+  batchSeed: number | null;
+  comparisonCount: number;
+  comparisonCode: string | null;
+  trendCode: string | null;
+  acceleratingTracks: number | null;
+  changeEvents: number | null;
+  modelCode: string | null;
+  algorithmName: string | null;
+  testRmse: number | null;
+  workflowCode: string | null;
+  agentCount: number | null;
 }
 
 interface JudgeSlide {
@@ -24,104 +45,114 @@ interface JudgeSlide {
   highlightSelector: string;
 }
 
-function buildJudgeSlides(summary: DashboardSummary | null): JudgeSlide[] {
-  const m = summary?.metrics;
-  const lm = summary?.latest_model;
-  const lt = summary?.latest_trend;
+function buildJudgeSlides(stats: ScopedStats): JudgeSlide[] {
   return [
     {
       step: 1,
-      title: "Problem Introduction",
+      title: "Problem Statement",
       tag: "PS 07",
-      headline: "Live Command Center & Synthetic Topology",
-      cue: "Inspect live persisted KPIs and click any virtual rail circle or weld diamond on the network schematic.",
+      headline: "Defect Growth Propagation Analysis in Rails & Welds",
+      cue: "Start at the Command Center. Click any virtual rail circle or weld diamond to inspect live synthetic history.",
       targetView: "overview",
       highlightSelector: "main",
     },
     {
       step: 2,
-      title: "Data & Provenance",
+      title: "Existing Research Gap",
       tag: "Gap Fix",
-      headline: m
-        ? `${m.dataset_batches} Batches · ${m.virtual_specimens} Specimens · ${summary?.completeness_pct ?? 0}% Complete`
-        : "Reproducible Synthetic Datasets & QA Flags",
-      cue: "Missing values stay NULL and duplicate candidates are flagged — zero silent imputation.",
+      headline: "Eliminating Silent Imputation & Asset Data Leakage",
+      cue: "RailGuard AI preserves NULL missing values, flags duplicates, and groups ML splits strictly by virtual asset.",
       targetView: "datasets",
       highlightSelector: "main",
     },
     {
       step: 3,
-      title: "Inspection History",
-      tag: "Live DB",
-      headline: "Chronological Run-on-Run USFD Records",
-      cue: "Every observation carries a SHA-256 hash and dimensionless synthetic provenance tag.",
+      title: "Synthetic Dataset",
+      tag: "Batch",
+      headline: stats.batchCode
+        ? `${stats.batchCode} (Seed ${stats.batchSeed ?? "—"})`
+        : "Reproducible Synthetic Inspection History",
+      cue: "Every record carries a SHA-256 payload hash and explicit dimensionless synthetic provenance.",
       targetView: "history",
       highlightSelector: "main",
     },
     {
       step: 4,
-      title: "Run Comparison",
+      title: "Historical Comparison",
       tag: "Matching",
-      headline: "Exact, Greedy & Optimal Hungarian Linkage",
-      cue: `${m?.comparisons ?? 0} comparison run(s) link successive cycles and route ambiguous pairs to human review.`,
+      headline: stats.comparisonCode
+        ? `${stats.comparisonCode} (${stats.comparisonCount} run(s) for batch)`
+        : "Exact, Greedy & Optimal Hungarian Linkage",
+      cue: "Links successive inspection cycles and routes ambiguous proximity matches to human review.",
       targetView: "comparisons",
       highlightSelector: "main",
     },
     {
       step: 5,
-      title: "Growth Analytics",
+      title: "Growth Visualization",
       tag: "Statistics",
-      headline: lt
-        ? `${lt.total_tracks} Tracks · ${lt.accelerating_tracks} Accelerating · ${lt.total_change_events} Shifts`
+      headline: stats.trendCode
+        ? `${stats.trendCode} · ${stats.acceleratingTracks ?? 0} accelerating · ${stats.changeEvents ?? 0} shifts`
         : "Theil-Sen Slope, Mann-Kendall & CUSUM",
-      cue: "Non-parametric trend detection separates accelerating growth from random noise.",
+      cue: "Non-parametric trend analysis separates monotonic growth from random measurement noise.",
       targetView: "trends",
       highlightSelector: "main",
     },
     {
       step: 6,
-      title: "ML Forecasting",
+      title: "Forecasting & Uncertainty",
       tag: "ML Engine",
-      headline: lm
-        ? `${lm.model_code}: ${lm.algorithm_name} (RMSE ${lm.test_rmse?.toFixed(2) ?? "—"})`
+      headline: stats.modelCode
+        ? `${stats.modelCode}: ${stats.algorithmName ?? ""} (RMSE ${stats.testRmse?.toFixed(2) ?? "—"})`
         : "5× Repeated Asset-Grouped Evaluation",
-      cue: "Validation-only model selection prevents test leakage. Inspect the Model Card tab for limitations.",
+      cue: "Validation-only model selection prevents test leakage; 90% residual-quantile intervals quantify uncertainty.",
       targetView: "predictions",
       highlightSelector: "main",
     },
     {
       step: 7,
-      title: "3D Digital Twin",
+      title: "Dual 3D Digital Twin",
       tag: "Dual 3D",
-      headline: "Synchronized Baseline vs Selected Viewports",
-      cue: "Drag either metallic 3D rail viewport to rotate both in sync. Try X-Ray, Cross-Section, Play, or Fullscreen.",
+      headline: "Synchronized Baseline vs Selected WebGL Viewports",
+      cue: "Drag or scroll either metallic steel rail viewport to rotate/zoom both in sync. Try Cross-Section or Play.",
       targetView: "digital_twin",
       highlightSelector: '[data-judge-target="digital_twin"]',
     },
     {
       step: 8,
-      title: "AI Research Agents",
+      title: "Seven-Agent Review",
       tag: "7 Agents",
-      headline: "Radial Hub-and-Spoke Deterministic Review",
-      cue: "All 7 read-only agents run deterministic_local synthesis (0 paid APIs) with conflict reconciliation.",
+      headline: stats.workflowCode
+        ? `${stats.workflowCode} (${stats.agentCount ?? 7}/7 deterministic_local)`
+        : "Radial Hub-and-Spoke Deterministic Reconciliation",
+      cue: "Seven read-only agents reconcile evidence with zero paid APIs and a mandatory human approval gate.",
       targetView: "agents",
       highlightSelector: "main",
     },
     {
       step: 9,
-      title: "Reports & PDF Export",
-      tag: "Exports",
-      headline: "Unicode Vector-Charted Research PDFs",
-      cue: "Filtered strictly by batch_id to match the selected dataset, model, and completed agent workflow.",
+      title: "Evidence Explorer",
+      tag: "Lineage",
+      headline: "Trace Every Finding & Replay Progression Cycles",
+      cue: "Inspect batch-to-report evidence lineage, filter the 10-item PS 07 traceability matrix, or run Research Replay.",
+      targetView: "evidence",
+      highlightSelector: '[data-judge-target="evidence_explorer"]',
+    },
+    {
+      step: 10,
+      title: "Downloadable Report",
+      tag: "PDF Export",
+      headline: "Unicode Vector-Charted Research PDF Reports",
+      cue: "Filtered strictly by batch_id so exported PDFs match the selected dataset, model, and completed workflow.",
       targetView: "reports",
       highlightSelector: "main",
     },
     {
-      step: 10,
-      title: "Summary & Future Scope",
+      step: 11,
+      title: "Innovation & Roadmap",
       tag: "Roadmap",
-      headline: "Ready for Authorized Data & Expert Review",
-      cue: "Honest prototype: synthetic data only, no RDSO certification, Zero Trust RBAC/ABAC & hash-chained audit logs.",
+      headline: "Ready for Authorized Railway Data & Expert Validation",
+      cue: "Honest research prototype: synthetic data only, Zero Trust RBAC/ABAC, hash-chained audit logs, no RDSO claim.",
       targetView: "help_demo",
       highlightSelector: "main",
     },
@@ -134,12 +165,75 @@ export function JudgeDemoMode({
   onStepChange,
   onClose,
   onNavigate,
-  summary,
   activeBatchId,
   activeBatchCode,
 }: JudgeDemoModeProps) {
   const [minimized, setMinimized] = useState(false);
-  const slides = buildJudgeSlides(summary);
+  const [stats, setStats] = useState<ScopedStats>({
+    batchCode: activeBatchCode,
+    batchSeed: null,
+    comparisonCount: 0,
+    comparisonCode: null,
+    trendCode: null,
+    acceleratingTracks: null,
+    changeEvents: null,
+    modelCode: null,
+    algorithmName: null,
+    testRmse: null,
+    workflowCode: null,
+    agentCount: null,
+  });
+
+  // Fetch metrics strictly scoped to the selected dataset batch
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    Promise.all([
+      fetchDatasets(),
+      fetchComparisons(),
+      fetchTrendRuns(),
+      fetchModelVersions(),
+      fetchAgentWorkflows(),
+    ])
+      .then(([ds, cmp, trd, mdl, wf]) => {
+        if (cancelled) return;
+        const targetId = activeBatchId ?? ds[0]?.id ?? null;
+        const batch = ds.find((b) => b.id === targetId) ?? null;
+        const bc = cmp.filter((c) => c.dataset_batch_id === targetId);
+        const bt = trd.filter((t) => t.dataset_batch_id === targetId);
+        const bm = mdl.filter((m) => m.training_batch_id === targetId);
+        const bw = wf.filter((w) => w.dataset_batch_id === targetId);
+        const bestMetric = bm[0]?.metrics_json.models.find(
+          (x) => x.model_name === bm[0]?.metrics_json.best_model_name,
+        );
+        setStats({
+          batchCode: batch?.batch_code ?? activeBatchCode,
+          batchSeed: batch?.random_seed ?? null,
+          comparisonCount: bc.length,
+          comparisonCode: bc[0]?.comparison_code ?? null,
+          trendCode: bt[0]?.analysis_code ?? null,
+          acceleratingTracks: bt[0]
+            ? Number(bt[0].summary_json.accelerating ?? bt[0].summary_json.accelerating_tracks ?? 0)
+            : null,
+          changeEvents: bt[0]
+            ? Number(bt[0].summary_json.change_events ?? bt[0].summary_json.total_change_events ?? 0)
+            : null,
+          modelCode: bm[0]?.model_code ?? null,
+          algorithmName: bm[0]?.algorithm_name ?? null,
+          testRmse: bestMetric?.test_rmse ?? null,
+          workflowCode: bw[0]?.workflow_code ?? null,
+          agentCount: bw[0]?.steps.length ?? null,
+        });
+      })
+      .catch(() => {
+        // Keep last valid stats cleanly without throwing
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, activeBatchId, activeBatchCode]);
+
+  const slides = buildJudgeSlides(stats);
   const safeIdx = Math.max(0, Math.min(slides.length - 1, stepIdx));
   const s = slides[safeIdx]!;
   const pct = ((safeIdx + 1) / slides.length) * 100;
@@ -176,7 +270,7 @@ export function JudgeDemoMode({
       role="region"
       aria-label="Interactive Judge Walkthrough"
       data-testid="judge-walkthrough-dock"
-      className="rg-glass-strong fixed bottom-4 right-4 z-50 w-[min(460px,calc(100vw-2rem))] rounded-3xl border border-rg-primary/50 p-4 shadow-2xl"
+      className="rg-glass-strong fixed bottom-4 right-4 z-50 w-[min(470px,calc(100vw-2rem))] rounded-3xl border border-rg-primary/50 p-4 shadow-2xl"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -191,6 +285,19 @@ export function JudgeDemoMode({
           </span>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              if (!document.fullscreenElement) {
+                void document.documentElement.requestFullscreen?.().catch(() => null);
+              } else {
+                void document.exitFullscreen?.().catch(() => null);
+              }
+            }}
+            className="rounded-lg border border-slate-200 bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-rg-muted hover:text-rg-ink"
+          >
+            Fullscreen
+          </button>
           <button
             type="button"
             onClick={() => setMinimized((m) => !m)}
@@ -229,9 +336,12 @@ export function JudgeDemoMode({
               <p className="text-[10px] font-bold uppercase tracking-wider text-rg-primary">
                 {s.title}
               </p>
-              {(activeBatchCode || activeBatchId) && (
-                <span className="font-mono text-[10px] font-semibold text-rg-muted">
-                  {activeBatchCode ?? `Batch ${activeBatchId?.slice(0, 8)}…`}
+              {(stats.batchCode || activeBatchId) && (
+                <span
+                  data-testid="judge-batch-badge"
+                  className="font-mono text-[10px] font-semibold text-rg-muted"
+                >
+                  {stats.batchCode ?? `Batch ${activeBatchId?.slice(0, 8)}…`}
                 </span>
               )}
             </div>
