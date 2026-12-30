@@ -979,6 +979,10 @@ export function App() {
                   user={user}
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
                   onBatchChange={(bid) => {
+                    if (bid !== (selectedBatchId ?? selectedTwinBatchId)) {
+                      setSelectedTwinSpecimenId(null);
+                      setSelectedSpecimenCode(null);
+                    }
                     setSelectedBatchId(bid);
                     setSelectedTwinBatchId(bid);
                   }}
@@ -990,6 +994,10 @@ export function App() {
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
                   initialSpecimenCode={selectedSpecimenCode}
                   onBatchChange={(bid) => {
+                    if (bid !== (selectedBatchId ?? selectedTwinBatchId)) {
+                      setSelectedTwinSpecimenId(null);
+                      setSelectedSpecimenCode(null);
+                    }
                     setSelectedBatchId(bid);
                     setSelectedTwinBatchId(bid);
                   }}
@@ -999,6 +1007,10 @@ export function App() {
                 <PredictionsView
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
                   onBatchChange={(bid) => {
+                    if (bid !== (selectedBatchId ?? selectedTwinBatchId)) {
+                      setSelectedTwinSpecimenId(null);
+                      setSelectedSpecimenCode(null);
+                    }
                     setSelectedBatchId(bid);
                     setSelectedTwinBatchId(bid);
                   }}
@@ -1016,6 +1028,10 @@ export function App() {
                   user={user}
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
                   onBatchChange={(bid) => {
+                    if (bid !== (selectedBatchId ?? selectedTwinBatchId)) {
+                      setSelectedTwinSpecimenId(null);
+                      setSelectedSpecimenCode(null);
+                    }
                     setSelectedBatchId(bid);
                     setSelectedTwinBatchId(bid);
                   }}

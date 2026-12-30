@@ -627,7 +627,7 @@ export function HistoricalImportView({ user, onBatchCommitted }: HistoricalImpor
       {tab === "foundation" && (
         <section className="rg-glass rounded-2xl p-6">
           <h2 className="text-base font-bold text-rg-ink">
-            Historical Comparison Foundation (Phase 07 Readiness)
+            Historical Comparison Readiness
           </h2>
           <p className="mt-1 text-xs text-slate-600">
             Successive observations grouped chronologically by virtual specimen/asset with gap,

@@ -12,6 +12,7 @@ import { AlertBanner, EmptyState, GlassCard, StatusBadge, TabBar } from "./ui";
 
 interface ReportsViewProps {
   user: UserProfile;
+  initialSearch?: string | null;
 }
 
 type RepTab = "catalog" | "reviews";
@@ -23,11 +24,11 @@ const TYPE_TONE: Record<string, "blue" | "lavender" | "mint" | "amber"> = {
   model: "amber",
 };
 
-export function ReportsView({ user }: ReportsViewProps) {
+export function ReportsView({ user, initialSearch = null }: ReportsViewProps) {
   const canReview = user.permissions.includes("review:write");
   const [tab, setTab] = useState<RepTab>("catalog");
   const [typeFilter, setTypeFilter] = useState("ALL");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch ?? "");
   const [items, setItems] = useState<ReportCatalogItem[]>([]);
   const [reviews, setReviews] = useState<HumanReviewItem[]>([]);
   const [rationales, setRationales] = useState<Record<string, string>>({});

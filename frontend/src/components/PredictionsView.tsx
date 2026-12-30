@@ -56,9 +56,8 @@ export function PredictionsView({
             ? initialBatchId
             : (dsList[0]?.id ?? "");
         setBatchId(chosen);
-        const matchingModel =
-          mvList.find((m) => m.training_batch_id === chosen) ?? mvList[0] ?? null;
-        if (matchingModel) setActive(matchingModel);
+        const matchingModel = mvList.find((m) => m.training_batch_id === chosen) ?? null;
+        setActive(matchingModel);
       })
       .catch((err) => {
         setError(err instanceof ApiError ? err.message : "Could not load ML workspace.");
@@ -91,6 +90,10 @@ export function PredictionsView({
     }
   }
 
+  const batchModels = useMemo(
+    () => (batchId ? models.filter((m) => m.training_batch_id === batchId) : models),
+    [models, batchId],
+  );
   const evalRows = useMemo(() => active?.metrics_json.models ?? [], [active]);
   const bestModelRow = useMemo(() => {
     if (!active) return null;
@@ -147,8 +150,12 @@ export function PredictionsView({
             <select
               value={batchId}
               onChange={(e) => {
-                setBatchId(e.target.value);
-                onBatchChange?.(e.target.value);
+                const nextId = e.target.value;
+                setBatchId(nextId);
+                // Prevent stale model results from a different batch from appearing
+                const matching = models.find((m) => m.training_batch_id === nextId) ?? null;
+                setActive(matching);
+                onBatchChange?.(nextId);
               }}
               className="rg-input mt-1"
             >
@@ -199,21 +206,21 @@ export function PredictionsView({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          {models.length > 0 ? (
+          {batchModels.length > 0 ? (
             <select
               aria-label="Select saved model run"
               value={active?.id ?? ""}
-              onChange={(e) => setActive(models.find((m) => m.id === e.target.value) ?? null)}
+              onChange={(e) => setActive(batchModels.find((m) => m.id === e.target.value) ?? null)}
               className="rg-input !w-64 !py-1.5 !text-xs"
             >
-              {models.map((m) => (
+              {batchModels.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.model_code} · {m.algorithm_name}
                 </option>
               ))}
             </select>
           ) : (
-            <span className="text-xs text-rg-muted">No models trained yet</span>
+            <span className="text-xs text-rg-muted">No models trained for this batch yet</span>
           )}
           <button
             type="button"

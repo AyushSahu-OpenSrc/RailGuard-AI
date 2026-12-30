@@ -329,9 +329,12 @@ export function TrendAnalysisView({
             <select
               value={batchId}
               onChange={(e) => {
-                setBatchId(e.target.value);
+                const nextId = e.target.value;
+                setBatchId(nextId);
+                setDetail(null);
+                setSelectedTrackId(null);
                 setDivisionScope("ALL");
-                onBatchChange?.(e.target.value);
+                onBatchChange?.(nextId);
               }}
               className="rg-input mt-1"
             >

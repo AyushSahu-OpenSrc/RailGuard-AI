@@ -263,8 +263,11 @@ export function ComparisonDashboardView({
               id="cmp-batch"
               value={batchId}
               onChange={(e) => {
-                setBatchId(e.target.value);
-                onBatchChange?.(e.target.value);
+                const nextId = e.target.value;
+                setBatchId(nextId);
+                setDetail(null);
+                setBenchmark(null);
+                onBatchChange?.(nextId);
               }}
               className="rg-input"
               disabled={batches.length === 0}

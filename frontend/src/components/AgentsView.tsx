@@ -91,14 +91,18 @@ export function AgentsView({
             ? initialBatchId
             : (dsList[0]?.id ?? "");
         setBatchId(targetBatch);
-        const matchWf = wfList.find((w) => w.dataset_batch_id === targetBatch) ?? wfList[0] ?? null;
-        if (matchWf) setActive(matchWf);
+        const matchWf = wfList.find((w) => w.dataset_batch_id === targetBatch) ?? null;
+        setActive(matchWf);
       })
       .catch((err) =>
         setError(err instanceof ApiError ? err.message : "Could not load agent workflows."),
       );
   }, [initialBatchId]);
 
+  const batchWorkflows = useMemo(
+    () => (batchId ? workflows.filter((w) => w.dataset_batch_id === batchId) : workflows),
+    [workflows, batchId],
+  );
   const activeStep: AgentStepItem | null = useMemo(() => {
     if (!active) return null;
     return active.steps.find((s) => s.step_order === selectedStep) ?? active.steps[0] ?? null;
@@ -162,18 +166,18 @@ export function AgentsView({
               approval gate.
             </p>
           </div>
-          {workflows.length > 0 && (
+          {batchWorkflows.length > 0 && (
             <select
               aria-label="Select workflow"
               value={active?.id ?? ""}
               onChange={(e) => {
-                const found = workflows.find((w) => w.id === e.target.value) ?? null;
+                const found = batchWorkflows.find((w) => w.id === e.target.value) ?? null;
                 setActive(found);
                 setSelectedStep(1);
               }}
               className="rg-input !w-64 !py-2 !text-xs"
             >
-              {workflows.map((w) => (
+              {batchWorkflows.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.workflow_code} · {w.approval_status.replace(/_/g, " ")}
                 </option>
@@ -188,8 +192,13 @@ export function AgentsView({
             <select
               value={batchId}
               onChange={(e) => {
-                setBatchId(e.target.value);
-                onBatchChange?.(e.target.value);
+                const nextId = e.target.value;
+                setBatchId(nextId);
+                // Prevent stale agent workflows from a different batch from appearing
+                const matching = workflows.find((w) => w.dataset_batch_id === nextId) ?? null;
+                setActive(matching);
+                setSelectedStep(1);
+                onBatchChange?.(nextId);
               }}
               className="rg-input mt-1"
             >

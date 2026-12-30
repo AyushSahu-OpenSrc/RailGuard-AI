@@ -134,7 +134,7 @@ export function AuthViews({ apiOnline, onAuthenticated }: AuthViewsProps) {
       <section className="rg-glass rounded-3xl p-7 sm:p-9 lg:col-span-6">
         <div className="inline-flex items-center gap-2 rounded-full border border-rg-blue bg-rg-blue/55 px-3.5 py-1.5 text-xs font-semibold text-blue-900">
           <ShieldIcon className="h-4 w-4 text-rg-primary" />
-          Light Glass Design System · Phase 09
+          Light Glass Design System · Advisory Prototype
         </div>
         <h1 className="mt-4 text-3xl font-bold tracking-tight text-rg-ink sm:text-4xl">
           RailGuard AI
