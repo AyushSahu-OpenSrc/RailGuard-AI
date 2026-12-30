@@ -6,7 +6,6 @@ import { AdminAccessView } from "./components/AdminAccessView";
 import { AdminAuditView } from "./components/AdminAuditView";
 import { AssetRegistryView } from "./components/AssetRegistryView";
 import { AuthViews } from "./components/AuthViews";
-import { ComparisonDashboardView } from "./components/ComparisonDashboardView";
 import { DatasetsView } from "./components/DatasetsView";
 import { HistoricalImportView } from "./components/HistoricalImportView";
 import {
@@ -35,10 +34,19 @@ import {
 import { InspectionHistoryView } from "./components/InspectionHistoryView";
 import { LocationHierarchyView } from "./components/LocationHierarchyView";
 import { SecurityOverview } from "./components/SecurityOverview";
-import { TrendAnalysisView } from "./components/TrendAnalysisView";
 import { StatusBadge } from "./components/ui";
 import type { ApiMeta, AppView, UserProfile } from "./types";
 
+const ComparisonDashboardView = lazy(() =>
+  import("./components/ComparisonDashboardView").then((m) => ({
+    default: m.ComparisonDashboardView,
+  })),
+);
+const TrendAnalysisView = lazy(() =>
+  import("./components/TrendAnalysisView").then((m) => ({
+    default: m.TrendAnalysisView,
+  })),
+);
 const PredictionsView = lazy(() => import("./components/PredictionsView"));
 const DigitalTwinView = lazy(() => import("./components/DigitalTwinView"));
 const AgentsView = lazy(() => import("./components/AgentsView"));
@@ -673,12 +681,6 @@ export function App() {
                 }}
               />
             )}
-            {activeView === "comparisons" && user.permissions.includes("analysis:read") && (
-              <ComparisonDashboardView user={user} />
-            )}
-            {activeView === "trends" && user.permissions.includes("analysis:read") && (
-              <TrendAnalysisView user={user} />
-            )}
             <Suspense
               fallback={
                 <div className="rg-glass rounded-3xl p-8 text-center text-xs font-semibold text-rg-muted">
@@ -686,6 +688,12 @@ export function App() {
                 </div>
               }
             >
+              {activeView === "comparisons" && user.permissions.includes("analysis:read") && (
+                <ComparisonDashboardView user={user} />
+              )}
+              {activeView === "trends" && user.permissions.includes("analysis:read") && (
+                <TrendAnalysisView user={user} />
+              )}
               {activeView === "predictions" && user.permissions.includes("analysis:read") && (
                 <PredictionsView />
               )}

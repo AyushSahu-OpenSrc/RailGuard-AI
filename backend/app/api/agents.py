@@ -35,7 +35,9 @@ class RunAgentWorkflowRequest(BaseModel):
 
     dataset_batch_id: str
     objective: str = Field(
-        default="Synthesize advisory research summary across QA, comparisons, trends, and uncertainty.",
+        default=(
+            "Synthesize advisory research summary across QA, comparisons, trends, and uncertainty."
+        ),
         min_length=5,
         max_length=240,
     )
@@ -200,7 +202,10 @@ def run_agent_workflow(
     md_lines = [
         f"### RailGuard AI Advisory Research Dossier (`{wf_code}`)",
         "- **Provider:** `deterministic_local` (zero external LLM call; grounded DB facts only)",
-        f"- **Batch:** `{batch.batch_code}` ({len(specs)} virtual specimens, {len(obs)} observations)",
+        (
+            f"- **Batch:** `{batch.batch_code}` "
+            f"({len(specs)} virtual specimens, {len(obs)} observations)"
+        ),
         f"- **Data Quality:** {miss_cnt} missing-value row(s), {dup_cnt} duplicate-flagged row(s)",
         "- **Comparisons:** "
         + (
@@ -210,20 +215,28 @@ def run_agent_workflow(
         ),
         "- **Trend Analysis:** "
         + (
-            f"`{latest_trend.analysis_code}` — {trend_summary.get('accelerating_tracks', 0)} accelerating, "
+            f"`{latest_trend.analysis_code}` — "
+            f"{trend_summary.get('accelerating_tracks', 0)} accelerating, "
             f"{trend_summary.get('total_change_events', 0)} change events"
             if latest_trend
             else "None executed yet"
         ),
         "- **ML Forecast Model:** "
         + (
-            f"`{latest_model.model_code}` ({latest_model.algorithm_name}, status={model_metrics.get('status')}, validated_for_field_use=False)"
+            f"`{latest_model.model_code}` ({latest_model.algorithm_name}, "
+            f"status={model_metrics.get('status')}, validated_for_field_use=False)"
             if latest_model
             else "None trained yet"
         ),
-        f"- **Human Review Gate:** {len(pending_reviews)} pending record(s) awaiting qualified reviewer.",
+        (
+            f"- **Human Review Gate:** {len(pending_reviews)} "
+            "pending record(s) awaiting qualified reviewer."
+        ),
         "",
-        "> **ADVISORY ONLY:** Synthetic demonstration workflow. Requires human engineering approval.",
+        (
+            "> **ADVISORY ONLY:** Synthetic demonstration workflow. "
+            "Requires human engineering approval."
+        ),
     ]
 
     wf = AgentWorkflowRun(
@@ -287,8 +300,11 @@ def run_agent_workflow(
             "WARNING"
             if (trend_summary.get("insufficient_data_tracks", 0) or not latest_model)
             else "COMPLETED",
-            f"Insufficient-history trend tracks: {trend_summary.get('insufficient_data_tracks', 0)}; "
-            f"model validation status: strictly unvalidated synthetic demo.",
+            (
+                "Insufficient-history trend tracks: "
+                f"{trend_summary.get('insufficient_data_tracks', 0)}; "
+                "model validation status: strictly unvalidated synthetic demo."
+            ),
             {
                 "insufficient_data_tracks": trend_summary.get("insufficient_data_tracks", 0),
                 "has_conformal_intervals": latest_model is not None,
@@ -306,7 +322,10 @@ def run_agent_workflow(
             "Technical Reporting Agent",
             "write:agent_dossier_draft",
             "COMPLETED",
-            f"Generated grounded advisory dossier {wf_code} with {len(citations)} traceable citation(s).",
+            (
+                f"Generated grounded advisory dossier {wf_code} "
+                f"with {len(citations)} traceable citation(s)."
+            ),
             {"citation_count": len(citations), "provider_mode": "deterministic_local"},
         ),
     ]

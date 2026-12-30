@@ -427,9 +427,12 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     const nav = within(screen.getByRole("navigation", { name: /primary navigation/i }));
     fireEvent.click(nav.getByRole("button", { name: /trend analysis/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText("DF-NR-001")).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText("DF-NR-001")).toBeInTheDocument();
+      },
+      { timeout: 10000 },
+    );
     expect(screen.getAllByText("Accelerating").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole("tab", { name: /transitions & cohorts/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: /transitions & cohorts/i }));
