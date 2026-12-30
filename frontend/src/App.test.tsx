@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
@@ -134,18 +134,24 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     fireEvent.click(screen.getByRole("button", { name: /verify & sign in/i }));
 
     await waitFor(() => {
-      expect(screen.getByText("Zero Trust Security Overview")).toBeInTheDocument();
+      expect(screen.getByText("Research & Zero Trust Overview")).toBeInTheDocument();
     });
-    // Admin sees admin & dataset navigation items
-    expect(screen.getByRole("button", { name: /track hierarchy/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /asset registry/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /import & validation/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /run comparison/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /trend analysis/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /datasets & provenance/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /inspection history/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /access management/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /audit log/i })).toBeInTheDocument();
+    // Admin sees admin & dataset navigation items in primary sidebar
+    const nav = within(screen.getByRole("navigation", { name: /primary navigation/i }));
+    expect(nav.getByRole("button", { name: /track hierarchy/i })).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: /asset registry/i })).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: /import & validation/i })).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: /run comparison/i })).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: /trend analysis/i })).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: /datasets & provenance/i })).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: /inspection history/i })).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: /access management/i })).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: /audit log/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /collapse sidebar/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /notifications/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /user profile menu/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /collapse sidebar/i }));
+    expect(screen.getByRole("button", { name: /expand sidebar/i })).toBeInTheDocument();
   });
 
   it("hides admin navigation for least-privilege Viewer and evaluates ABAC deny", async () => {
@@ -171,7 +177,7 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
 
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText("Zero Trust Security Overview")).toBeInTheDocument();
+      expect(screen.getByText("Research & Zero Trust Overview")).toBeInTheDocument();
     });
     expect(screen.queryByRole("button", { name: /track hierarchy/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /asset registry/i })).not.toBeInTheDocument();
@@ -255,8 +261,9 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     });
 
     render(<App />);
-    await waitFor(() => screen.getByRole("button", { name: /datasets & provenance/i }));
-    fireEvent.click(screen.getByRole("button", { name: /datasets & provenance/i }));
+    await waitFor(() => screen.getByRole("navigation", { name: /primary navigation/i }));
+    const nav = within(screen.getByRole("navigation", { name: /primary navigation/i }));
+    fireEvent.click(nav.getByRole("button", { name: /datasets & provenance/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Demo Fixture Alpha")).toBeInTheDocument();
@@ -416,14 +423,18 @@ describe("RailGuard AI Phase 03 Auth & Security UI", () => {
     });
 
     render(<App />);
-    await waitFor(() => screen.getByRole("button", { name: /trend analysis/i }));
-    fireEvent.click(screen.getByRole("button", { name: /trend analysis/i }));
+    await waitFor(() => screen.getByRole("navigation", { name: /primary navigation/i }));
+    const nav = within(screen.getByRole("navigation", { name: /primary navigation/i }));
+    fireEvent.click(nav.getByRole("button", { name: /trend analysis/i }));
 
     await waitFor(() => {
       expect(screen.getByText("DF-NR-001")).toBeInTheDocument();
     });
     expect(screen.getAllByText("Accelerating").length).toBeGreaterThanOrEqual(2);
-    fireEvent.click(screen.getByRole("button", { name: /transitions & cohorts/i }));
+    expect(screen.getByRole("tab", { name: /transitions & cohorts/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /transitions & cohorts/i }));
     expect(screen.getByText("Illustrative Demo Severity Transition Matrix")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /accessible table view/i }));
+    expect(screen.getByText("Mean Slope")).toBeInTheDocument();
   });
 });

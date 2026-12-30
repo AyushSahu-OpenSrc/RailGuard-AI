@@ -23,6 +23,8 @@ import {
   flagTrackForReview,
   runTrendAnalysis,
 } from "../api";
+import { ChartIcon, TableIcon } from "./Icons";
+import { AlertBanner, TabBar } from "./ui";
 import type {
   DatasetBatch,
   TrendClassification,
@@ -91,6 +93,7 @@ export function TrendAnalysisView({ user }: TrendAnalysisViewProps) {
   const [changeOnly, setChangeOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [cohortDim, setCohortDim] = useState<CohortDim>("defect_family");
+  const [cohortViewMode, setCohortViewMode] = useState<"chart" | "table">("chart");
   const [rationale, setRationale] = useState("");
 
   const [busy, setBusy] = useState(false);
@@ -409,41 +412,29 @@ export function TrendAnalysisView({ user }: TrendAnalysisViewProps) {
         </div>
 
         {error && (
-          <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-2.5 text-xs font-medium text-rose-800">
+          <AlertBanner tone="error" className="mt-3">
             {error}
-          </div>
+          </AlertBanner>
         )}
         {notice && (
-          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs font-medium text-emerald-800">
+          <AlertBanner tone="success" className="mt-3">
             {notice}
-          </div>
+          </AlertBanner>
         )}
       </section>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ["overview", "Overview & Tracks"],
-            ["series", "Track Time Series"],
-            ["cohorts", "Transitions & Cohorts"],
-            ["history", `Analysis History (${history.length})`],
-          ] as [TrendTab, string][]
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-              tab === id
-                ? "bg-blue-600 text-white shadow-sm"
-                : "rg-glass text-slate-700 hover:bg-white/90"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <TabBar<TrendTab>
+        ariaLabel="Trend analysis sections"
+        activeId={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "overview", label: "Overview & Tracks" },
+          { id: "series", label: "Track Time Series" },
+          { id: "cohorts", label: "Transitions & Cohorts" },
+          { id: "history", label: `Analysis History (${history.length})` },
+        ]}
+      />
 
       {/* KPI Cards */}
       {detail && (
@@ -990,52 +981,109 @@ export function TrendAnalysisView({ user }: TrendAnalysisViewProps) {
           <section className="rg-glass rounded-3xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-rg-ink">Cohort Slope Comparison</h3>
-              <select
-                value={cohortDim}
-                onChange={(e) => setCohortDim(e.target.value as CohortDim)}
-                className="rg-input !w-40 !py-1.5 !text-xs"
-              >
-                <option value="defect_family">By Defect Family</option>
-                <option value="zone_label">By Zone</option>
-                <option value="specimen_type">By Specimen Type</option>
-              </select>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-xl border border-slate-200 bg-white/85 p-0.5">
+                  <button
+                    type="button"
+                    aria-label="Chart view"
+                    aria-pressed={cohortViewMode === "chart"}
+                    onClick={() => setCohortViewMode("chart")}
+                    className={`rounded-lg p-1.5 transition ${
+                      cohortViewMode === "chart"
+                        ? "bg-rg-blue/70 text-blue-900"
+                        : "text-rg-muted hover:text-rg-ink"
+                    }`}
+                  >
+                    <ChartIcon className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Accessible table view"
+                    aria-pressed={cohortViewMode === "table"}
+                    onClick={() => setCohortViewMode("table")}
+                    className={`rounded-lg p-1.5 transition ${
+                      cohortViewMode === "table"
+                        ? "bg-rg-blue/70 text-blue-900"
+                        : "text-rg-muted hover:text-rg-ink"
+                    }`}
+                  >
+                    <TableIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <select
+                  value={cohortDim}
+                  onChange={(e) => setCohortDim(e.target.value as CohortDim)}
+                  className="rg-input !w-40 !py-1.5 !text-xs"
+                >
+                  <option value="defect_family">By Defect Family</option>
+                  <option value="zone_label">By Zone</option>
+                  <option value="specimen_type">By Specimen Type</option>
+                </select>
+              </div>
             </div>
-            <div className="mt-4 h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={cohortChartData} margin={{ top: 8, right: 12, left: 0, bottom: 16 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis
-                    dataKey="name"
-                    tick={{ fontSize: 11, fill: "#475569" }}
-                    interval={0}
-                  />
-                  <YAxis tick={{ fontSize: 11, fill: "#475569" }} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "rgba(255,255,255,0.95)",
-                      border: "1px solid #CBD5E1",
-                      borderRadius: "12px",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Legend verticalAlign="top" height={30} wrapperStyle={{ fontSize: "11px" }} />
-                  <Bar
-                    dataKey="meanSlope"
-                    name="Mean Theil-Sen Slope"
-                    fill="#93C5FD"
-                    radius={[6, 6, 0, 0]}
-                    isAnimationActive={false}
-                  />
-                  <Bar
-                    dataKey="medianSlope"
-                    name="Median Slope"
-                    fill="#C4B5FD"
-                    radius={[6, 6, 0, 0]}
-                    isAnimationActive={false}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            {cohortViewMode === "chart" ? (
+              <div className="mt-4 h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={cohortChartData} margin={{ top: 8, right: 12, left: 0, bottom: 16 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fontSize: 11, fill: "#475569" }}
+                      interval={0}
+                    />
+                    <YAxis tick={{ fontSize: 11, fill: "#475569" }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "rgba(255,255,255,0.95)",
+                        border: "1px solid #BFDBFE",
+                        borderRadius: "12px",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Legend verticalAlign="top" height={30} wrapperStyle={{ fontSize: "11px" }} />
+                    <Bar
+                      dataKey="meanSlope"
+                      name="Mean Theil-Sen Slope"
+                      fill="#93C5FD"
+                      radius={[6, 6, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                    <Bar
+                      dataKey="medianSlope"
+                      name="Median Slope"
+                      fill="#C4B5FD"
+                      radius={[6, 6, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] uppercase text-rg-muted">
+                      <th className="py-2 pr-2">Cohort</th>
+                      <th className="py-2 pr-2 text-right">Mean Slope</th>
+                      <th className="py-2 pr-2 text-right">Median Slope</th>
+                      <th className="py-2 pr-2 text-right">Growing</th>
+                      <th className="py-2 text-right">Change Tracks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {cohortChartData.map((row) => (
+                      <tr key={row.name}>
+                        <td className="py-2 pr-2 font-semibold text-rg-ink">{row.name}</td>
+                        <td className="py-2 pr-2 text-right font-mono">{fmtNum(row.meanSlope)}</td>
+                        <td className="py-2 pr-2 text-right font-mono">{fmtNum(row.medianSlope)}</td>
+                        <td className="py-2 pr-2 text-right tabular-nums">{row.growing}</td>
+                        <td className="py-2 text-right tabular-nums">{row.changes}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </div>
       )}

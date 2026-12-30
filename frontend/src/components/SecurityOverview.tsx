@@ -1,10 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 
 import { ApiError, checkAbacScope, fetchDivisions } from "../api";
-import type { ScopeCheckResponse, UserProfile } from "../types";
+import type { AppView, ScopeCheckResponse, UserProfile } from "../types";
+import { AlertBanner, GlassCard, KpiTile, StatusBadge } from "./ui";
 
 interface SecurityOverviewProps {
   user: UserProfile;
+  onNavigate?: (view: AppView) => void;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -22,7 +24,67 @@ const PERMISSION_OPTIONS = [
   "admin:audit:verify",
 ];
 
-export function SecurityOverview({ user }: SecurityOverviewProps) {
+interface ModuleCard {
+  id: AppView;
+  title: string;
+  subtitle: string;
+  tag: string;
+  tone: "blue" | "lavender" | "mint";
+  permission?: string;
+}
+
+const MODULE_LAUNCHPAD: ModuleCard[] = [
+  {
+    id: "hierarchy",
+    title: "Track Hierarchy",
+    subtitle: "Virtual zones, divisions, sections & block clearance",
+    tag: "Phase 05",
+    tone: "blue",
+    permission: "assets:read",
+  },
+  {
+    id: "assets",
+    title: "Asset Registry",
+    subtitle: "Rail & weld profiles, lifecycle & maintenance events",
+    tag: "Phase 05",
+    tone: "lavender",
+    permission: "assets:read",
+  },
+  {
+    id: "imports",
+    title: "Import & Validation",
+    subtitle: "Secure CSV/XLSX/JSON staging with rollback QA",
+    tag: "Phase 06",
+    tone: "mint",
+    permission: "analysis:read",
+  },
+  {
+    id: "comparisons",
+    title: "Run Comparison",
+    subtitle: "Hungarian, Greedy & Exact defect matching engine",
+    tag: "Phase 07",
+    tone: "blue",
+    permission: "analysis:read",
+  },
+  {
+    id: "trends",
+    title: "Trend Analysis",
+    subtitle: "Theil-Sen slope, Mann-Kendall & CUSUM change events",
+    tag: "Phase 08",
+    tone: "lavender",
+    permission: "analysis:read",
+  },
+  {
+    id: "datasets",
+    title: "Datasets & Provenance",
+    subtitle: "Seeded synthetic fixture generator & QA summary",
+    tag: "Phase 04",
+    tone: "mint",
+    permission: "analysis:read",
+  },
+];
+
+export function SecurityOverview({ user, onNavigate }: SecurityOverviewProps) {
   const [divisions, setDivisions] = useState<string[]>(["NR", "CR", "WR", "ER", "SR"]);
   const [targetDivision, setTargetDivision] = useState("NR");
   const [requiredPermission, setRequiredPermission] = useState("analysis:read");
@@ -62,77 +124,83 @@ export function SecurityOverview({ user }: SecurityOverviewProps) {
     }
   }
 
+  const accessibleModules = MODULE_LAUNCHPAD.filter(
+    (m) => !m.permission || user.permissions.includes(m.permission),
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rg-glass rounded-2xl p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Assigned Role
-          </p>
-          <p className="mt-2 text-lg font-bold text-rg-ink">
-            {ROLE_LABELS[user.role] ?? user.role}
-          </p>
-          <span className="mt-2 inline-flex rounded-full bg-rg-blue px-2.5 py-0.5 text-xs font-semibold text-rg-blue-accent">
-            RBAC Active
-          </span>
-        </div>
-
-        <div className="rg-glass rounded-2xl p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Clearance Level
-          </p>
-          <p className="mt-2 text-lg font-bold tabular-nums text-rg-ink">
-            Level {user.clearance_level} / 3
-          </p>
-          <p className="mt-2 text-xs text-slate-600">Enforced server-side on every check</p>
-        </div>
-
-        <div className="rg-glass rounded-2xl p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Multi-Factor Auth
-          </p>
-          <p className="mt-2 text-lg font-bold text-rg-ink">
-            {user.mfa_enabled ? "Protected" : "Not Enabled"}
-          </p>
-          <span
-            className={`mt-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-              user.mfa_enabled
-                ? "bg-rg-mint text-rg-mint-accent"
-                : "bg-amber-100 text-amber-800"
-            }`}
-          >
-            {user.mfa_enabled
-              ? `${user.recovery_codes_remaining} recovery codes left`
-              : "Enroll in Account & MFA"}
-          </span>
-        </div>
-
-        <div className="rg-glass rounded-2xl p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Division Scopes
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {user.division_scopes.length > 0 ? (
-              user.division_scopes.map((scope) => (
-                <span
-                  key={scope}
-                  className="rounded-full bg-rg-lavender px-2.5 py-0.5 text-xs font-semibold text-rg-lavender-accent"
-                >
-                  {scope === "*" ? "ALL (*)" : scope}
-                </span>
-              ))
-            ) : (
-              <span className="text-sm text-slate-500">None assigned</span>
-            )}
-          </div>
-          <p className="mt-2 text-xs text-slate-600">ABAC scope boundary</p>
-        </div>
+        <KpiTile
+          label="Assigned Role"
+          value={ROLE_LABELS[user.role] ?? user.role}
+          tone="blue"
+          badge={<StatusBadge tone="blue">RBAC Active</StatusBadge>}
+        />
+        <KpiTile
+          label="Clearance Level"
+          value={`Level ${user.clearance_level} / 3`}
+          caption="Enforced server-side on every request"
+        />
+        <KpiTile
+          label="Multi-Factor Auth"
+          value={user.mfa_enabled ? "Protected" : "Not Enabled"}
+          tone={user.mfa_enabled ? "mint" : "amber"}
+          badge={
+            <StatusBadge tone={user.mfa_enabled ? "mint" : "amber"}>
+              {user.mfa_enabled
+                ? `${user.recovery_codes_remaining} recovery codes left`
+                : "Enroll in Account & MFA"}
+            </StatusBadge>
+          }
+        />
+        <KpiTile
+          label="Division Scopes"
+          value={
+            user.division_scopes.length === 0
+              ? "None"
+              : user.division_scopes.includes("*")
+                ? "ALL (*)"
+                : user.division_scopes.join(", ")
+          }
+          tone="lavender"
+          caption="ABAC division boundary"
+        />
       </div>
 
+      {accessibleModules.length > 0 && onNavigate && (
+        <section>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-rg-ink">Research Modules</h2>
+            <span className="text-xs text-rg-muted">
+              Synthetic research workspace · Human review required
+            </span>
+          </div>
+          <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+            {accessibleModules.map((mod) => (
+              <button
+                key={mod.id}
+                type="button"
+                onClick={() => onNavigate(mod.id)}
+                className="rg-glass rg-glass-interactive group rounded-2xl p-4 text-left"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-bold text-rg-ink transition group-hover:text-rg-primary">
+                    {mod.title}
+                  </p>
+                  <StatusBadge tone={mod.tone}>{mod.tag}</StatusBadge>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-rg-muted">{mod.subtitle}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-12">
-        <section className="rg-glass rounded-2xl p-6 lg:col-span-5">
+        <GlassCard className="lg:col-span-5">
           <h2 className="text-base font-bold text-rg-ink">Least-Privilege Permissions</h2>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-rg-muted">
             Immutable permissions derived from your assigned role. All other actions are denied by
             default.
           </p>
@@ -140,24 +208,24 @@ export function SecurityOverview({ user }: SecurityOverviewProps) {
             {user.permissions.map((perm) => (
               <span
                 key={perm}
-                className="rounded-xl border border-blue-100 bg-blue-50/80 px-3 py-1.5 font-mono text-xs font-medium text-blue-800"
+                className="rounded-xl border border-rg-blue/80 bg-rg-blue-soft/85 px-3 py-1.5 font-mono text-xs font-medium text-blue-900"
               >
                 {perm}
               </span>
             ))}
           </div>
-        </section>
+        </GlassCard>
 
-        <section className="rg-glass rounded-2xl p-6 lg:col-span-7">
+        <GlassCard className="lg:col-span-7">
           <h2 className="text-base font-bold text-rg-ink">Live ABAC Policy Evaluation</h2>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-rg-muted">
             Test how the Zero Trust backend evaluates your role, division scope, and clearance.
             Every evaluation is recorded in the hash-chained audit log.
           </p>
 
           <form onSubmit={handleCheck} className="mt-4 grid gap-3 sm:grid-cols-3">
             <div>
-              <label htmlFor="abac-div" className="mb-1 block text-xs font-semibold text-slate-700">
+              <label htmlFor="abac-div" className="mb-1 block text-xs font-semibold text-rg-ink">
                 Target Division
               </label>
               <select
@@ -174,7 +242,7 @@ export function SecurityOverview({ user }: SecurityOverviewProps) {
               </select>
             </div>
             <div>
-              <label htmlFor="abac-perm" className="mb-1 block text-xs font-semibold text-slate-700">
+              <label htmlFor="abac-perm" className="mb-1 block text-xs font-semibold text-rg-ink">
                 Permission
               </label>
               <select
@@ -191,7 +259,7 @@ export function SecurityOverview({ user }: SecurityOverviewProps) {
               </select>
             </div>
             <div>
-              <label htmlFor="abac-clr" className="mb-1 block text-xs font-semibold text-slate-700">
+              <label htmlFor="abac-clr" className="mb-1 block text-xs font-semibold text-rg-ink">
                 Required Clearance
               </label>
               <select
@@ -213,9 +281,9 @@ export function SecurityOverview({ user }: SecurityOverviewProps) {
           </form>
 
           {error && (
-            <div role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <AlertBanner tone="error" className="mt-4">
               {error}
-            </div>
+            </AlertBanner>
           )}
 
           {result && (
@@ -223,20 +291,14 @@ export function SecurityOverview({ user }: SecurityOverviewProps) {
               role="status"
               className={`mt-4 rounded-2xl border p-4 text-sm ${
                 result.allowed
-                  ? "border-emerald-200 bg-emerald-50/85 text-emerald-950"
-                  : "border-rose-200 bg-rose-50/85 text-rose-950"
+                  ? "border-teal-200 bg-rg-mint-soft/90 text-teal-950"
+                  : "border-rose-200 bg-rose-50/90 text-rose-950"
               }`}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                    result.allowed
-                      ? "bg-emerald-200/80 text-emerald-900"
-                      : "bg-rose-200/80 text-rose-900"
-                  }`}
-                >
+                <StatusBadge tone={result.allowed ? "mint" : "rose"}>
                   {result.allowed ? "ALLOW" : "DENY"}
-                </span>
+                </StatusBadge>
                 <span className="font-semibold">
                   {result.evaluated_division} · {result.required_permission} · Level{" "}
                   {result.required_clearance}
@@ -245,7 +307,7 @@ export function SecurityOverview({ user }: SecurityOverviewProps) {
               <p className="mt-1.5 text-xs">{result.reason}</p>
             </div>
           )}
-        </section>
+        </GlassCard>
       </div>
     </div>
   );

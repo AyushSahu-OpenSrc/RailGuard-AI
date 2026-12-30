@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { clearClientCsrf, fetchMe, fetchPlatformMeta, logoutUser } from "./api";
 import { AccountMfaView } from "./components/AccountMfaView";
@@ -11,6 +11,9 @@ import { DatasetsView } from "./components/DatasetsView";
 import { HistoricalImportView } from "./components/HistoricalImportView";
 import {
   AuditIcon,
+  BellIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CompareIcon,
   DatabaseIcon,
   HierarchyIcon,
@@ -19,6 +22,7 @@ import {
   LogoutIcon,
   MenuIcon,
   RailAssetIcon,
+  SearchIcon,
   ShieldIcon,
   TrendIcon,
   UploadIcon,
@@ -28,30 +32,84 @@ import { InspectionHistoryView } from "./components/InspectionHistoryView";
 import { LocationHierarchyView } from "./components/LocationHierarchyView";
 import { SecurityOverview } from "./components/SecurityOverview";
 import { TrendAnalysisView } from "./components/TrendAnalysisView";
+import { StatusBadge } from "./components/ui";
 import type { ApiMeta, AppView, UserProfile } from "./types";
 
 interface NavItem {
   id: AppView;
   label: string;
+  group: "Workspace" | "Data & Assets" | "Analytics" | "Security & Admin";
   requiredPermission?: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: "overview", label: "Security Overview" },
-  { id: "hierarchy", label: "Track Hierarchy", requiredPermission: "assets:read" },
-  { id: "assets", label: "Asset Registry", requiredPermission: "assets:read" },
-  { id: "imports", label: "Import & Validation", requiredPermission: "analysis:read" },
-  { id: "comparisons", label: "Run Comparison", requiredPermission: "analysis:read" },
-  { id: "trends", label: "Trend Analysis", requiredPermission: "analysis:read" },
-  { id: "datasets", label: "Datasets & Provenance", requiredPermission: "analysis:read" },
-  { id: "history", label: "Inspection History", requiredPermission: "analysis:read" },
-  { id: "account", label: "Account & MFA" },
-  { id: "admin_users", label: "Access Management", requiredPermission: "admin:users:read" },
-  { id: "admin_audit", label: "Audit Log", requiredPermission: "admin:audit:read" },
+  { id: "overview", label: "Research Overview", group: "Workspace" },
+  {
+    id: "hierarchy",
+    label: "Track Hierarchy",
+    group: "Data & Assets",
+    requiredPermission: "assets:read",
+  },
+  {
+    id: "assets",
+    label: "Asset Registry",
+    group: "Data & Assets",
+    requiredPermission: "assets:read",
+  },
+  {
+    id: "datasets",
+    label: "Datasets & Provenance",
+    group: "Data & Assets",
+    requiredPermission: "analysis:read",
+  },
+  {
+    id: "imports",
+    label: "Import & Validation",
+    group: "Data & Assets",
+    requiredPermission: "analysis:read",
+  },
+  {
+    id: "history",
+    label: "Inspection History",
+    group: "Data & Assets",
+    requiredPermission: "analysis:read",
+  },
+  {
+    id: "comparisons",
+    label: "Run Comparison",
+    group: "Analytics",
+    requiredPermission: "analysis:read",
+  },
+  {
+    id: "trends",
+    label: "Trend Analysis",
+    group: "Analytics",
+    requiredPermission: "analysis:read",
+  },
+  { id: "account", label: "Account & MFA", group: "Security & Admin" },
+  {
+    id: "admin_users",
+    label: "Access Management",
+    group: "Security & Admin",
+    requiredPermission: "admin:users:read",
+  },
+  {
+    id: "admin_audit",
+    label: "Audit Log",
+    group: "Security & Admin",
+    requiredPermission: "admin:audit:read",
+  },
+];
+
+const GROUP_ORDER: NavItem["group"][] = [
+  "Workspace",
+  "Data & Assets",
+  "Analytics",
+  "Security & Admin",
 ];
 
 const VIEW_TITLES: Record<AppView, string> = {
-  overview: "Zero Trust Security Overview",
+  overview: "Research & Zero Trust Overview",
   hierarchy: "Authorized Virtual Track Hierarchy",
   assets: "Rail & Weld Asset Registry",
   imports: "Historical Import & Validation Pipeline",
@@ -65,17 +123,18 @@ const VIEW_TITLES: Record<AppView, string> = {
 };
 
 function renderNavIcon(id: AppView) {
-  if (id === "overview") return <ShieldIcon className="h-4 w-4" />;
-  if (id === "hierarchy") return <HierarchyIcon className="h-4 w-4" />;
-  if (id === "assets") return <RailAssetIcon className="h-4 w-4" />;
-  if (id === "imports") return <UploadIcon className="h-4 w-4" />;
-  if (id === "comparisons") return <CompareIcon className="h-4 w-4" />;
-  if (id === "trends") return <TrendIcon className="h-4 w-4" />;
-  if (id === "datasets") return <DatabaseIcon className="h-4 w-4" />;
-  if (id === "history") return <HistoryIcon className="h-4 w-4" />;
-  if (id === "account") return <LockIcon className="h-4 w-4" />;
-  if (id === "admin_users") return <UsersIcon className="h-4 w-4" />;
-  return <AuditIcon className="h-4 w-4" />;
+  const cls = "h-[18px] w-[18px] shrink-0";
+  if (id === "overview") return <ShieldIcon className={cls} />;
+  if (id === "hierarchy") return <HierarchyIcon className={cls} />;
+  if (id === "assets") return <RailAssetIcon className={cls} />;
+  if (id === "imports") return <UploadIcon className={cls} />;
+  if (id === "comparisons") return <CompareIcon className={cls} />;
+  if (id === "trends") return <TrendIcon className={cls} />;
+  if (id === "datasets") return <DatabaseIcon className={cls} />;
+  if (id === "history") return <HistoryIcon className={cls} />;
+  if (id === "account") return <LockIcon className={cls} />;
+  if (id === "admin_users") return <UsersIcon className={cls} />;
+  return <AuditIcon className={cls} />;
 }
 
 export function App() {
@@ -86,6 +145,12 @@ export function App() {
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [quickSearch, setQuickSearch] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const headerActionsRef = useRef<HTMLDivElement>(null);
 
   const refreshProfile = useCallback(async () => {
     const profile = await fetchMe();
@@ -97,19 +162,24 @@ export function App() {
     Promise.allSettled([fetchPlatformMeta(controller.signal), fetchMe()])
       .then(([metaRes, meRes]) => {
         if (controller.signal.aborted) return;
-        if (metaRes.status === "fulfilled") {
-          setMeta(metaRes.value);
-        }
-        if (meRes.status === "fulfilled") {
-          setUser(meRes.value);
-        }
+        if (metaRes.status === "fulfilled") setMeta(metaRes.value);
+        if (meRes.status === "fulfilled") setUser(meRes.value);
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
-          setInitializing(false);
-        }
+        if (!controller.signal.aborted) setInitializing(false);
       });
     return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (headerActionsRef.current && !headerActionsRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+        setProfileOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
   const handleSignedOut = useCallback(() => {
@@ -117,6 +187,8 @@ export function App() {
     setUser(null);
     setActiveView("overview");
     setDrawerOpen(false);
+    setNotifOpen(false);
+    setProfileOpen(false);
   }, []);
 
   async function handleLogoutClick() {
@@ -124,27 +196,75 @@ export function App() {
     handleSignedOut();
   }
 
-  const visibleNav = NAV_ITEMS.filter(
-    (item) =>
-      !item.requiredPermission || (user?.permissions.includes(item.requiredPermission) ?? false),
+  const visibleNav = useMemo(
+    () =>
+      NAV_ITEMS.filter(
+        (item) =>
+          !item.requiredPermission || (user?.permissions.includes(item.requiredPermission) ?? false),
+      ),
+    [user],
   );
+
+  const searchMatches = useMemo(() => {
+    const q = quickSearch.trim().toLowerCase();
+    if (!q) return visibleNav.slice(0, 6);
+    return visibleNav.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q) ||
+        VIEW_TITLES[item.id].toLowerCase().includes(q),
+    );
+  }, [quickSearch, visibleNav]);
+
+  const currentNavMeta = visibleNav.find((n) => n.id === activeView) ?? NAV_ITEMS[0]!;
+
+  const notifications = useMemo(() => {
+    if (!user) return [];
+    const list: { id: string; title: string; detail: string; tone: "blue" | "lavender" | "mint" | "amber"; action?: AppView }[] = [
+      {
+        id: "synthetic",
+        title: "Synthetic Research Mode",
+        detail: "All demo values are dimensionless synthetic records, not field measurements.",
+        tone: "lavender",
+      },
+      {
+        id: "advisory",
+        title: "Advisory-Only Guardrail",
+        detail: "Zero autonomous railway control. Human engineering review is required.",
+        tone: "blue",
+      },
+    ];
+    if (!user.mfa_enabled) {
+      list.unshift({
+        id: "mfa",
+        title: "Enable Multi-Factor Auth",
+        detail: "Enroll TOTP MFA to strengthen account security.",
+        tone: "amber",
+        action: "account",
+      });
+    } else {
+      list.push({
+        id: "api",
+        title: meta ? `API Online (v${meta.version})` : "Session Active",
+        detail: "Hash-chained audit logging and RBAC/ABAC boundaries active.",
+        tone: "mint",
+      });
+    }
+    return list;
+  }, [user, meta]);
 
   const topBanners = (
     <div
       role="status"
       aria-live="polite"
-      className="rg-glass flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-xs"
+      className="rg-glass flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2 text-xs"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-rg-lavender px-3 py-1 font-semibold tracking-wide text-rg-lavender-accent">
-          SYNTHETIC RESEARCH DATA
-        </span>
-        <span className="rounded-full bg-rg-blue px-3 py-1 font-semibold tracking-wide text-rg-blue-accent">
-          ADVISORY ONLY — HUMAN REVIEW REQUIRED
-        </span>
+        <StatusBadge tone="lavender">SYNTHETIC RESEARCH DATA</StatusBadge>
+        <StatusBadge tone="blue">ADVISORY ONLY — HUMAN REVIEW REQUIRED</StatusBadge>
       </div>
       <span className="font-medium text-rg-muted">
-        Phase 08 · Growth & Trend Analysis {meta ? `· v${meta.version}` : ""}
+        Phase 09 · Design System {meta ? `· v${meta.version}` : ""}
       </span>
     </div>
   );
@@ -154,7 +274,7 @@ export function App() {
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="rg-glass rounded-3xl px-8 py-6 text-center">
           <p className="text-sm font-semibold text-rg-ink">Initializing RailGuard AI…</p>
-          <p className="mt-1 text-xs text-slate-500">Verifying session and security policy</p>
+          <p className="mt-1 text-xs text-rg-muted">Verifying session and security policy</p>
         </div>
       </div>
     );
@@ -177,66 +297,120 @@ export function App() {
     );
   }
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col justify-between p-5">
-      <div>
-        <div className="flex items-center gap-2.5 px-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
-            <ShieldIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-sm font-bold text-rg-ink">RailGuard AI</p>
-            <p className="text-[11px] font-medium text-slate-500">PS 07 Security Core</p>
-          </div>
-        </div>
-
-        <nav aria-label="Primary navigation" className="mt-7 space-y-1.5">
-          {visibleNav.map((item) => {
-            const active = activeView === item.id;
-            return (
+  function renderSidebar(activeUser: UserProfile, collapsed: boolean, mobile = false) {
+    return (
+      <div className="flex h-full flex-col justify-between p-3.5">
+        <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+          <div
+            className={`flex items-center gap-2.5 px-1.5 py-1 ${collapsed ? "justify-center" : "justify-between"}`}
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rg-blue bg-rg-blue/60 text-rg-primary">
+                <ShieldIcon className="h-5 w-5" />
+              </div>
+              {!collapsed && (
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-rg-ink">RailGuard AI</p>
+                  <p className="truncate text-[11px] font-medium text-rg-muted">PS 07 Research</p>
+                </div>
+              )}
+            </div>
+            {!mobile && (
               <button
-                key={item.id}
                 type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() => {
-                  setActiveView(item.id);
-                  setDrawerOpen(false);
-                }}
-                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
-                  active
-                    ? "bg-blue-100/90 text-blue-800 shadow-sm"
-                    : "text-slate-600 hover:bg-white/80 hover:text-slate-900"
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                className={`rounded-lg border border-slate-200/80 bg-white/80 p-1 text-rg-muted transition hover:border-rg-blue hover:text-rg-primary ${
+                  collapsed ? "absolute -right-3 top-6 z-10 shadow-sm" : ""
                 }`}
               >
-                {renderNavIcon(item.id)}
-                {item.label}
+                {collapsed ? (
+                  <ChevronRightIcon className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronLeftIcon className="h-3.5 w-3.5" />
+                )}
               </button>
-            );
-          })}
-        </nav>
-      </div>
+            )}
+          </div>
 
-      <div className="rounded-2xl border border-slate-200/75 bg-white/75 p-4">
-        <p className="truncate text-sm font-bold text-rg-ink">{user.full_name}</p>
-        <p className="truncate text-xs text-slate-500">{user.email}</p>
-        <button
-          type="button"
-          onClick={() => void handleLogoutClick()}
-          className="rg-btn-secondary mt-3 w-full !py-2 !text-xs"
-        >
-          <LogoutIcon className="h-3.5 w-3.5" />
-          Sign Out
-        </button>
+          <nav aria-label="Primary navigation" className="mt-5 space-y-4">
+            {GROUP_ORDER.map((group) => {
+              const items = visibleNav.filter((i) => i.group === group);
+              if (items.length === 0) return null;
+              return (
+                <div key={group}>
+                  {!collapsed && (
+                    <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-widest text-rg-muted/85">
+                      {group}
+                    </p>
+                  )}
+                  <div className="space-y-1">
+                    {items.map((item) => {
+                      const active = activeView === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          title={collapsed ? item.label : undefined}
+                          aria-label={collapsed ? item.label : undefined}
+                          aria-current={active ? "page" : undefined}
+                          onClick={() => {
+                            setActiveView(item.id);
+                            setDrawerOpen(false);
+                          }}
+                          className={`flex w-full items-center rounded-xl text-left text-[13px] font-semibold transition duration-150 ${
+                            collapsed ? "justify-center px-2 py-2.5" : "gap-2.5 px-3 py-2"
+                          } ${
+                            active
+                              ? "border border-rg-blue/90 bg-rg-blue/55 text-blue-900 shadow-sm"
+                              : "border border-transparent text-rg-muted hover:bg-white/85 hover:text-rg-ink"
+                          }`}
+                        >
+                          {renderNavIcon(item.id)}
+                          {!collapsed && <span className="truncate">{item.label}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="mt-4 rounded-2xl border border-rg-blue/50 bg-white/80 p-3">
+          {!collapsed && (
+            <>
+              <p className="truncate text-xs font-bold text-rg-ink">{activeUser.full_name}</p>
+              <p className="truncate text-[11px] text-rg-muted">{activeUser.email}</p>
+            </>
+          )}
+          <button
+            type="button"
+            title={collapsed ? "Sign Out" : undefined}
+            aria-label={collapsed ? "Sign Out" : undefined}
+            onClick={() => void handleLogoutClick()}
+            className={`rg-btn-secondary w-full !py-2 !text-xs ${collapsed ? "!px-0" : "mt-2.5"}`}
+          >
+            <LogoutIcon className="h-3.5 w-3.5" />
+            {!collapsed && "Sign Out"}
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
 
   return (
-    <div className="min-h-screen px-3 py-4 sm:px-6 lg:px-8">
-      <div className="mx-auto flex max-w-7xl gap-5">
-        {/* Strictly Light Glass Sidebar (Desktop) */}
-        <aside className="rg-glass sticky top-4 hidden h-[calc(100vh-2rem)] w-64 shrink-0 rounded-3xl lg:block">
-          {sidebarContent}
+    <div className="min-h-screen px-3 py-3.5 sm:px-5 lg:px-6">
+      <div className="mx-auto flex max-w-[1680px] gap-4 lg:gap-5">
+        {/* Strictly Light Collapsible Glass Sidebar (Desktop) */}
+        <aside
+          className={`rg-glass sticky top-3.5 hidden h-[calc(100vh-1.75rem)] shrink-0 rounded-3xl transition-all duration-200 lg:block ${
+            sidebarCollapsed ? "w-[74px]" : "w-64"
+          }`}
+        >
+          {renderSidebar(user, sidebarCollapsed)}
         </aside>
 
         {/* Light Glass Slide-Over Drawer (Tablet/Mobile) */}
@@ -247,16 +421,16 @@ export function App() {
               onClick={() => setDrawerOpen(false)}
             />
             <aside className="rg-glass-strong relative z-50 h-full w-72 max-w-[85vw]">
-              {sidebarContent}
+              {renderSidebar(user, false, true)}
             </aside>
           </div>
         )}
 
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           {topBanners}
 
-          <header className="rg-glass flex items-center justify-between gap-3 rounded-2xl px-5 py-4">
-            <div className="flex items-center gap-3">
+          <header className="rg-glass relative z-20 flex flex-nowrap items-center justify-between gap-2 rounded-2xl px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
+            <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 aria-label="Open navigation menu"
@@ -265,22 +439,178 @@ export function App() {
               >
                 <MenuIcon className="h-5 w-5" />
               </button>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-700">
-                  PS 07 · Defect Growth Propagation
-                </p>
-                <h1 className="text-xl font-bold text-rg-ink sm:text-2xl">
+              <div className="min-w-0">
+                <nav
+                  aria-label="Breadcrumb"
+                  className="flex items-center gap-1.5 text-[11px] font-medium text-rg-muted"
+                >
+                  <span>RailGuard AI</span>
+                  <span aria-hidden="true">/</span>
+                  <span>{currentNavMeta.group}</span>
+                  <span aria-hidden="true" className="hidden sm:inline">
+                    /
+                  </span>
+                  <span className="hidden truncate font-semibold text-rg-primary sm:inline">
+                    {currentNavMeta.label}
+                  </span>
+                </nav>
+                <h1 className="truncate text-lg font-bold tracking-tight text-rg-ink sm:text-xl">
                   {VIEW_TITLES[activeView]}
                 </h1>
               </div>
             </div>
-            <span className="hidden rounded-full bg-rg-mint px-3 py-1 text-xs font-semibold text-rg-mint-accent sm:inline-flex">
-              {user.role}
-            </span>
+
+            <div ref={headerActionsRef} className="flex items-center gap-2 sm:gap-2.5">
+              {/* Quick Navigation Search */}
+              <div className="relative hidden md:block">
+                <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-rg-muted" />
+                <input
+                  type="search"
+                  aria-label="Quick jump to page"
+                  placeholder="Jump to module…"
+                  value={quickSearch}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
+                  onChange={(e) => setQuickSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && searchMatches[0]) {
+                      setActiveView(searchMatches[0].id);
+                      setQuickSearch("");
+                      setSearchFocused(false);
+                    }
+                  }}
+                  className="rg-input !w-44 !py-1.5 !pl-8 !pr-3 !text-xs xl:!w-52"
+                />
+                {searchFocused && (
+                  <div className="rg-glass-strong absolute right-0 top-10 z-30 w-60 rounded-2xl p-1.5">
+                    {searchMatches.length === 0 ? (
+                      <p className="px-3 py-2 text-xs text-rg-muted">No matching modules</p>
+                    ) : (
+                      searchMatches.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setActiveView(m.id);
+                            setQuickSearch("");
+                            setSearchFocused(false);
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-rg-ink hover:bg-rg-blue-soft"
+                        >
+                          <span>{m.label}</span>
+                          <span className="text-[10px] font-normal text-rg-muted">{m.group}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Notifications Popover */}
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="Notifications"
+                  onClick={() => {
+                    setNotifOpen((o) => !o);
+                    setProfileOpen(false);
+                  }}
+                  className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 text-rg-ink transition hover:border-rg-blue hover:bg-rg-blue-soft"
+                >
+                  <BellIcon className="h-4 w-4" />
+                  <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-rg-primary" />
+                </button>
+                {notifOpen && (
+                  <div className="rg-glass-strong absolute right-0 top-11 z-30 w-72 rounded-2xl p-3">
+                    <p className="text-xs font-bold text-rg-ink">Workspace Notices</p>
+                    <div className="mt-2 space-y-2">
+                      {notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          className="rounded-xl border border-slate-100 bg-white/85 p-2.5 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-rg-ink">{n.title}</span>
+                            <StatusBadge tone={n.tone} className="!px-1.5 !py-0 !text-[10px]">
+                              {n.tone === "amber" ? "Action" : "Info"}
+                            </StatusBadge>
+                          </div>
+                          <p className="mt-1 text-[11px] leading-snug text-rg-muted">{n.detail}</p>
+                          {n.action && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveView(n.action!);
+                                setNotifOpen(false);
+                              }}
+                              className="mt-1.5 text-[11px] font-semibold text-rg-primary hover:underline"
+                            >
+                              Open Account &amp; MFA →
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* User Profile Menu */}
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="User profile menu"
+                  onClick={() => {
+                    setProfileOpen((o) => !o);
+                    setNotifOpen(false);
+                  }}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/90 px-2.5 py-1.5 text-left transition hover:border-rg-blue hover:bg-rg-blue-soft"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rg-lavender text-[11px] font-bold text-rg-lavender-accent">
+                    {user.full_name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="hidden text-xs font-semibold text-rg-ink sm:inline">
+                    {user.role}
+                  </span>
+                </button>
+                {profileOpen && (
+                  <div className="rg-glass-strong absolute right-0 top-11 z-30 w-60 rounded-2xl p-3 text-xs">
+                    <p className="font-bold text-rg-ink">{user.full_name}</p>
+                    <p className="truncate text-[11px] text-rg-muted">{user.email}</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <StatusBadge tone="mint">{user.role}</StatusBadge>
+                      <StatusBadge tone="blue">L{user.clearance_level}</StatusBadge>
+                    </div>
+                    <div className="mt-3 space-y-1 border-t border-slate-200/70 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveView("account");
+                          setProfileOpen(false);
+                        }}
+                        className="w-full rounded-lg px-2.5 py-1.5 text-left font-semibold text-rg-ink hover:bg-rg-blue-soft"
+                      >
+                        Account &amp; MFA Settings
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleLogoutClick()}
+                        className="w-full rounded-lg px-2.5 py-1.5 text-left font-semibold text-rose-700 hover:bg-rose-50"
+                      >
+                        Sign Out
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </header>
 
           <main className="pb-6">
-            {activeView === "overview" && <SecurityOverview user={user} />}
+            {activeView === "overview" && (
+              <SecurityOverview user={user} onNavigate={(view) => setActiveView(view)} />
+            )}
             {activeView === "hierarchy" && user.permissions.includes("assets:read") && (
               <LocationHierarchyView
                 user={user}

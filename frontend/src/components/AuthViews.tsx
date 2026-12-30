@@ -132,9 +132,9 @@ export function AuthViews({ apiOnline, onAuthenticated }: AuthViewsProps) {
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-12 lg:items-center">
       <section className="rg-glass rounded-3xl p-7 sm:p-9 lg:col-span-6">
-        <div className="inline-flex items-center gap-2 rounded-full bg-rg-blue px-3.5 py-1.5 text-xs font-semibold text-rg-blue-accent">
-          <ShieldIcon className="h-4 w-4" />
-          Zero Trust Security Core · Phase 03
+        <div className="inline-flex items-center gap-2 rounded-full border border-rg-blue bg-rg-blue/55 px-3.5 py-1.5 text-xs font-semibold text-blue-900">
+          <ShieldIcon className="h-4 w-4 text-rg-primary" />
+          Light Glass Design System · Phase 09
         </div>
         <h1 className="mt-4 text-3xl font-bold tracking-tight text-rg-ink sm:text-4xl">
           RailGuard AI
@@ -146,17 +146,17 @@ export function AuthViews({ apiOnline, onAuthenticated }: AuthViewsProps) {
         </p>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+          <div className="rounded-2xl border border-rg-blue bg-rg-blue-soft/80 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-rg-primary">
               Provenance Mode
             </p>
             <p className="mt-1 text-sm font-semibold text-rg-ink">Synthetic Research Data</p>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-rg-muted">
               Not validated for real-world railway operations.
             </p>
           </div>
-          <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+          <div className="rounded-2xl border border-teal-200/80 bg-rg-mint-soft/85 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-rg-mint-accent">
               Safety Boundary
             </p>
             <p className="mt-1 text-sm font-semibold text-rg-ink">Advisory Only</p>

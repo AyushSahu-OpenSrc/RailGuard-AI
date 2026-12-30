@@ -21,6 +21,8 @@ import {
   reviewMatchItem,
   runInspectionComparison,
 } from "../api";
+import { ChartIcon, TableIcon } from "./Icons";
+import { TabBar } from "./ui";
 import type {
   BenchmarkResponse,
   ComparisonDetail,
@@ -49,6 +51,7 @@ const MATCH_PILL: Record<string, string> = {
 export function ComparisonDashboardView({ user }: ComparisonDashboardViewProps) {
   const canReview = user.permissions.includes("review:write");
   const [tab, setTab] = useState<CompTab>("compare");
+  const [benchViewMode, setBenchViewMode] = useState<"chart" | "table">("chart");
 
   const [batches, setBatches] = useState<DatasetBatch[]>([]);
   const [batchId, setBatchId] = useState("");
@@ -360,44 +363,17 @@ export function ComparisonDashboardView({ user }: ComparisonDashboardViewProps) 
         </div>
       </section>
 
-      <div className="rg-glass flex flex-wrap gap-1.5 rounded-2xl p-1.5">
-        <button
-          type="button"
-          onClick={() => setTab("compare")}
-          className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            tab === "compare" ? "bg-white text-blue-700 shadow-sm" : "text-slate-600 hover:bg-white/60"
-          }`}
-        >
-          Side-by-Side Results
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("charts")}
-          className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            tab === "charts" ? "bg-white text-blue-700 shadow-sm" : "text-slate-600 hover:bg-white/60"
-          }`}
-        >
-          Charts & Benchmark
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("review")}
-          className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            tab === "review" ? "bg-white text-blue-700 shadow-sm" : "text-slate-600 hover:bg-white/60"
-          }`}
-        >
-          Human Review Queue ({reviewItems.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("history")}
-          className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            tab === "history" ? "bg-white text-blue-700 shadow-sm" : "text-slate-600 hover:bg-white/60"
-          }`}
-        >
-          History ({history.length})
-        </button>
-      </div>
+      <TabBar<CompTab>
+        ariaLabel="Comparison sections"
+        activeId={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "compare", label: "Side-by-Side Results" },
+          { id: "charts", label: "Charts & Benchmark" },
+          { id: "review", label: `Human Review Queue (${reviewItems.length})` },
+          { id: "history", label: `History (${history.length})` },
+        ]}
+      />
 
       {tab === "compare" && (
         <section className="rg-glass rounded-2xl p-6">
@@ -508,10 +484,29 @@ export function ComparisonDashboardView({ user }: ComparisonDashboardViewProps) 
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#475569" }} />
                     <YAxis tick={{ fontSize: 11, fill: "#475569" }} />
-                    <Tooltip />
-                    <Legend />
-                    <Bar dataKey="baseline" name="Baseline" fill="#93C5FD" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="target" name="Target" fill="#A78BFA" radius={[6, 6, 0, 0]} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "rgba(255,255,255,0.95)",
+                        border: "1px solid #BFDBFE",
+                        borderRadius: "12px",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Legend verticalAlign="top" height={28} wrapperStyle={{ fontSize: "11px" }} />
+                    <Bar
+                      dataKey="baseline"
+                      name="Baseline"
+                      fill="#93C5FD"
+                      radius={[6, 6, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                    <Bar
+                      dataKey="target"
+                      name="Target"
+                      fill="#C4B5FD"
+                      radius={[6, 6, 0, 0]}
+                      isAnimationActive={false}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               )}
@@ -519,29 +514,111 @@ export function ComparisonDashboardView({ user }: ComparisonDashboardViewProps) 
           </section>
 
           <section className="rg-glass rounded-2xl p-6">
-            <h3 className="text-sm font-bold text-rg-ink">
-              3-Algorithm Synthetic Benchmark (%)
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              SYNTHETIC EVALUATION ONLY — not real-world railway accuracy
-            </p>
-            <div className="mt-4 h-64 w-full">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-rg-ink">
+                  3-Algorithm Synthetic Benchmark (%)
+                </h3>
+                <p className="mt-0.5 text-xs text-rg-muted">
+                  SYNTHETIC EVALUATION ONLY — not real-world railway accuracy
+                </p>
+              </div>
+              <div className="inline-flex rounded-xl border border-slate-200 bg-white/85 p-0.5">
+                <button
+                  type="button"
+                  aria-label="Benchmark chart view"
+                  aria-pressed={benchViewMode === "chart"}
+                  onClick={() => setBenchViewMode("chart")}
+                  className={`rounded-lg p-1.5 transition ${
+                    benchViewMode === "chart"
+                      ? "bg-rg-blue/70 text-blue-900"
+                      : "text-rg-muted hover:text-rg-ink"
+                  }`}
+                >
+                  <ChartIcon className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Benchmark table view"
+                  aria-pressed={benchViewMode === "table"}
+                  onClick={() => setBenchViewMode("table")}
+                  className={`rounded-lg p-1.5 transition ${
+                    benchViewMode === "table"
+                      ? "bg-rg-blue/70 text-blue-900"
+                      : "text-rg-muted hover:text-rg-ink"
+                  }`}
+                >
+                  <TableIcon className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="mt-4 h-64 w-full overflow-x-auto">
               {benchmarkChartData.length === 0 ? (
-                <p className="text-sm text-slate-500">Run benchmark to compare algorithms.</p>
-              ) : (
+                <p className="text-sm text-rg-muted">Run benchmark to compare algorithms.</p>
+              ) : benchViewMode === "chart" ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={benchmarkChartData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                     <XAxis dataKey="algorithm" tick={{ fontSize: 10, fill: "#475569" }} />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "#475569" }} />
-                    <Tooltip />
-                    <Legend />
-                    <Bar dataKey="Precision" fill="#60A5FA" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="Recall" fill="#34D399" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="F1" fill="#A78BFA" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="FalseMatch" fill="#FDA4AF" radius={[6, 6, 0, 0]} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "rgba(255,255,255,0.95)",
+                        border: "1px solid #BFDBFE",
+                        borderRadius: "12px",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Legend verticalAlign="top" height={28} wrapperStyle={{ fontSize: "11px" }} />
+                    <Bar
+                      dataKey="Precision"
+                      fill="#60A5FA"
+                      radius={[6, 6, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                    <Bar
+                      dataKey="Recall"
+                      fill="#5EEAD4"
+                      radius={[6, 6, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                    <Bar
+                      dataKey="F1"
+                      fill="#C4B5FD"
+                      radius={[6, 6, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                    <Bar
+                      dataKey="FalseMatch"
+                      fill="#FDA4AF"
+                      radius={[6, 6, 0, 0]}
+                      isAnimationActive={false}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
+              ) : (
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] uppercase text-rg-muted">
+                      <th className="py-2 pr-2">Algorithm</th>
+                      <th className="py-2 pr-2 text-right">Precision</th>
+                      <th className="py-2 pr-2 text-right">Recall</th>
+                      <th className="py-2 pr-2 text-right">F1</th>
+                      <th className="py-2 text-right">False Match</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {benchmarkChartData.map((row) => (
+                      <tr key={row.algorithm}>
+                        <td className="py-2 pr-2 font-semibold text-rg-ink">{row.algorithm}</td>
+                        <td className="py-2 pr-2 text-right font-mono">{row.Precision}%</td>
+                        <td className="py-2 pr-2 text-right font-mono">{row.Recall}%</td>
+                        <td className="py-2 pr-2 text-right font-mono">{row.F1}%</td>
+                        <td className="py-2 text-right font-mono">{row.FalseMatch}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               )}
             </div>
           </section>
