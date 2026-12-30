@@ -99,8 +99,11 @@ export function InspectionHistoryView({
               id="hist-batch"
               value={batchId}
               onChange={(e) => {
-              setBatchId(e.target.value);
-              onBatchChange?.(e.target.value);
+              const nextId = e.target.value;
+              setBatchId(nextId);
+              // Clear incompatible specimen detail drawer when dataset changes
+              setSpecimenHistory(null);
+              onBatchChange?.(nextId);
             }}
               className="rg-input"
               disabled={batches.length === 0}

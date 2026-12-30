@@ -126,7 +126,7 @@ export const GUIDED_WORKFLOW_STEPS: GuidedStep[] = [
 export async function ensureGuidedDemoReady(
   user: UserProfile,
   onProgress?: (msg: string) => void,
-): Promise<{ batchCode: string; createdNew: boolean }> {
+): Promise<{ batchId: string; batchCode: string; createdNew: boolean }> {
   const targetDivs =
     user.division_scopes.includes("*") || user.division_scopes.length === 0
       ? ["NR", "CR"]
@@ -213,5 +213,5 @@ export async function ensureGuidedDemoReady(
     }).catch(() => null);
   }
 
-  return { batchCode: batch.batch_code, createdNew };
+  return { batchId: batch.id, batchCode: batch.batch_code, createdNew };
 }

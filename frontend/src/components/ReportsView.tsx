@@ -29,6 +29,10 @@ export function ReportsView({ user, initialSearch = null }: ReportsViewProps) {
   const [tab, setTab] = useState<RepTab>("catalog");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [search, setSearch] = useState(initialSearch ?? "");
+
+  useEffect(() => {
+    setSearch(initialSearch ?? "");
+  }, [initialSearch]);
   const [items, setItems] = useState<ReportCatalogItem[]>([]);
   const [reviews, setReviews] = useState<HumanReviewItem[]>([]);
   const [rationales, setRationales] = useState<Record<string, string>>({});

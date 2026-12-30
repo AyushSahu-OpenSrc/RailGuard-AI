@@ -9,6 +9,7 @@ import { AlertBanner, EmptyState, GlassCard, StatusBadge } from "./ui";
 interface DigitalTwinViewProps {
   initialSpecimenId?: string | null;
   initialBatchId?: string | null;
+  onBatchChange?: (batchId: string) => void;
   onNavigate?: (view: AppView) => void;
 }
 
@@ -33,6 +34,7 @@ function isWebGlSupported(): boolean {
 export function DigitalTwinView({
   initialSpecimenId = null,
   initialBatchId = null,
+  onBatchChange,
   onNavigate,
 }: DigitalTwinViewProps = {}) {
   const [batches, setBatches] = useState<DatasetBatch[]>([]);
@@ -338,7 +340,15 @@ export function DigitalTwinView({
             <span className="text-[11px] font-semibold text-rg-muted">Dataset Batch</span>
             <select
               value={batchId}
-              onChange={(e) => setBatchId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setBatchId(nextId);
+                // Clear incompatible specimen selection when dataset batch changes
+                setSelectedId("");
+                setStepIdx(0);
+                setIsPlaying(false);
+                onBatchChange?.(nextId);
+              }}
               className="rg-input mt-1"
             >
               {batches.map((b) => (

@@ -209,6 +209,7 @@ export function App() {
   const [selectedTwinSpecimenId, setSelectedTwinSpecimenId] = useState<string | null>(null);
   const [selectedTwinBatchId, setSelectedTwinBatchId] = useState<string | null>(null);
   const [selectedSpecimenCode, setSelectedSpecimenCode] = useState<string | null>(null);
+  const [selectedBatchCode, setSelectedBatchCode] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [quickSearch, setQuickSearch] = useState("");
@@ -225,7 +226,12 @@ export function App() {
     setDemoBusy(true);
     setDemoProgress("Preparing reproducible synthetic research pipeline…");
     try {
-      await ensureGuidedDemoReady(user, (msg) => setDemoProgress(msg));
+      const res = await ensureGuidedDemoReady(user, (msg) => setDemoProgress(msg));
+      setSelectedBatchId(res.batchId);
+      setSelectedTwinBatchId(res.batchId);
+      setSelectedBatchCode(res.batchCode);
+      setSelectedTwinSpecimenId(null);
+      setSelectedSpecimenCode(null);
       setDemoProgress(null);
       setGuidedStepIdx(0);
       setActiveView(GUIDED_WORKFLOW_STEPS[0]!.view);
@@ -1020,6 +1026,14 @@ export function App() {
                 <DigitalTwinView
                   initialSpecimenId={selectedTwinSpecimenId}
                   initialBatchId={selectedBatchId ?? selectedTwinBatchId}
+                  onBatchChange={(bid) => {
+                    if (bid !== (selectedBatchId ?? selectedTwinBatchId)) {
+                      setSelectedTwinSpecimenId(null);
+                      setSelectedSpecimenCode(null);
+                    }
+                    setSelectedBatchId(bid);
+                    setSelectedTwinBatchId(bid);
+                  }}
                   onNavigate={(view) => setActiveView(view)}
                 />
               )}
@@ -1038,7 +1052,7 @@ export function App() {
                 />
               )}
               {activeView === "reports" && user.permissions.includes("analysis:read") && (
-                <ReportsView user={user} />
+                <ReportsView user={user} initialSearch={selectedBatchCode} />
               )}
               {activeView === "help_demo" && (
                 <HelpDemoView
