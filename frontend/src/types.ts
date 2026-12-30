@@ -96,11 +96,97 @@ export type AppView =
   | "hierarchy"
   | "assets"
   | "imports"
+  | "comparisons"
   | "datasets"
   | "history"
   | "account"
   | "admin_users"
   | "admin_audit";
+
+export type MatchAlgorithm = "EXACT_ID" | "GREEDY_PROXIMITY" | "OPTIMAL_HUNGARIAN";
+
+export interface ComparisonObsSnapshot {
+  id: string;
+  obs_code: string;
+  specimen_code: string | null;
+  chainage_index: number;
+  zone_label: string;
+  defect_family: string;
+  severity_label: string;
+  size_index: number | null;
+  amplitude_index: number | null;
+  is_duplicate_flag: boolean;
+  has_missing_data_flag: boolean;
+}
+
+export interface ComparisonItem {
+  id: string;
+  baseline_obs: ComparisonObsSnapshot | null;
+  target_obs: ComparisonObsSnapshot | null;
+  match_status: string;
+  match_method: string;
+  confidence_score: number;
+  spatial_delta: number | null;
+  size_delta: number | null;
+  amplitude_delta: number | null;
+  reason_text: string;
+  is_duplicate_involved: boolean;
+  has_missing_data: boolean;
+  inconsistent_asset_ref: boolean;
+  ground_truth_correct: boolean | null;
+  review_decision: string;
+  review_rationale: string;
+  reviewed_at: string | null;
+}
+
+export interface ComparisonSummary {
+  id: string;
+  comparison_code: string;
+  dataset_batch_id: string;
+  division_scope: string;
+  baseline_run_id: string;
+  target_run_id: string;
+  baseline_run_code: string | null;
+  target_run_code: string | null;
+  algorithm: MatchAlgorithm;
+  chainage_tolerance: number;
+  ambiguity_margin: number;
+  summary_json: Record<string, number>;
+  evaluation_json: Record<string, number | string>;
+  data_source_type: string;
+  created_at: string;
+}
+
+export interface ComparisonDetail extends ComparisonSummary {
+  items: ComparisonItem[];
+  disclaimer: string;
+}
+
+export interface BenchmarkEntry {
+  algorithm: MatchAlgorithm;
+  matched_count: number;
+  ambiguous_count: number;
+  new_count: number;
+  missing_count: number;
+  precision: number;
+  recall: number;
+  f1_score: number;
+  false_match_rate: number;
+  unmatched_record_rate: number;
+  true_positives: number;
+  false_positives: number;
+  false_negatives: number;
+  total_ground_truth_pairs: number;
+}
+
+export interface BenchmarkResponse {
+  baseline_run_code: string;
+  target_run_code: string;
+  division_scope: string;
+  chainage_tolerance: number;
+  entries: BenchmarkEntry[];
+  provenance_note: string;
+}
 
 export interface ImportRowError {
   id: number;

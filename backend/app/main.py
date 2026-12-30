@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.api.assets import router as assets_router
 from app.api.auth import router as auth_router
+from app.api.comparisons import router as comparisons_router
 from app.api.datasets import router as datasets_router
 from app.api.health import router as health_router
 from app.api.imports import router as imports_router
@@ -175,6 +176,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(datasets_router)
     app.include_router(assets_router)
     app.include_router(imports_router)
+    app.include_router(comparisons_router)
     return app
 
 

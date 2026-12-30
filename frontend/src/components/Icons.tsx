@@ -105,3 +105,13 @@ export function UploadIcon({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+export function CompareIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <rect x="3" y="5" width="7" height="14" rx="1.8" />
+      <rect x="14" y="5" width="7" height="14" rx="1.8" />
+      <path strokeLinecap="round" d="M10 10h4M10 14h4" />
+    </svg>
+  );
+}

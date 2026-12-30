@@ -44,6 +44,7 @@ def build_session_factory(engine: Engine) -> sessionmaker[Session]:
 def init_database(engine: Engine) -> None:
     """Create tables if missing for isolated test environments (prod uses Alembic)."""
     from app.models import assets as _asset_models  # noqa: F401
+    from app.models import comparisons as _comparison_models  # noqa: F401
     from app.models import imports as _import_models  # noqa: F401
     from app.models import research as _research_models  # noqa: F401
     from app.models import security as _security_models  # noqa: F401

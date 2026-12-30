@@ -6,7 +6,11 @@ import type {
   AuditEvent,
   AuditVerifyResponse,
   AuthSessionResponse,
+  BenchmarkResponse,
+  ComparisonDetail,
+  ComparisonSummary,
   DatasetBatch,
+  MatchAlgorithm,
   DefectObservation,
   HistoricalComparisonGroup,
   ImportJobDetail,
@@ -587,6 +591,71 @@ export async function downloadImportErrorCsv(jobId: string, jobCode: string): Pr
   const a = document.createElement("a");
   a.href = url;
   a.download = `${jobCode}_validation_report.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function runInspectionComparison(payload: {
+  baseline_run_id: string;
+  target_run_id: string;
+  algorithm: MatchAlgorithm;
+  chainage_tolerance: number;
+  ambiguity_margin: number;
+}): Promise<ComparisonDetail> {
+  return apiRequest<ComparisonDetail>("/api/v1/comparisons/run", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function benchmarkMatchingAlgorithms(payload: {
+  baseline_run_id: string;
+  target_run_id: string;
+  chainage_tolerance: number;
+  ambiguity_margin: number;
+}): Promise<BenchmarkResponse> {
+  return apiRequest<BenchmarkResponse>("/api/v1/comparisons/benchmark", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchComparisons(): Promise<ComparisonSummary[]> {
+  return apiRequest<ComparisonSummary[]>("/api/v1/comparisons");
+}
+
+export async function fetchComparisonDetail(id: string): Promise<ComparisonDetail> {
+  return apiRequest<ComparisonDetail>(`/api/v1/comparisons/${encodeURIComponent(id)}`);
+}
+
+export async function reviewMatchItem(
+  comparisonId: string,
+  itemId: string,
+  payload: { decision: "CONFIRMED" | "REJECTED"; rationale: string },
+): Promise<ComparisonDetail> {
+  return apiRequest<ComparisonDetail>(
+    `/api/v1/comparisons/${encodeURIComponent(comparisonId)}/items/${encodeURIComponent(itemId)}/review`,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+}
+
+export async function downloadComparisonExport(
+  comparisonId: string,
+  comparisonCode: string,
+  format: "csv" | "json",
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE}/api/v1/comparisons/${encodeURIComponent(comparisonId)}/export?format=${format}`,
+    { method: "GET", credentials: "include" },
+  );
+  if (!response.ok) throw new ApiError("Comparison export failed.", response.status);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${comparisonCode}_comparison.${format}`;
   document.body.appendChild(a);
   a.click();
   a.remove();
