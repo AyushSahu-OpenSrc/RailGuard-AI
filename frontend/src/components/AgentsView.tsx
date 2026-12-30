@@ -30,6 +30,7 @@ export function AgentsView({ user }: AgentsViewProps) {
   );
   const [workflows, setWorkflows] = useState<AgentWorkflowItem[]>([]);
   const [active, setActive] = useState<AgentWorkflowItem | null>(null);
+  const [selectedStep, setSelectedStep] = useState<number | null>(null);
   const [rationale, setRationale] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -165,7 +166,70 @@ export function AgentsView({ user }: AgentsViewProps) {
           description="Select a synthetic batch and click Run 7-Agent Workflow to execute Validation, Comparison, Prediction, Digital Twin, Uncertainty, Human Review Coordination, and Technical Reporting agents."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <>
+          {/* Graphical 7-Agent Workflow Diagram */}
+          <GlassCard>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-rg-ink">
+                Graphical 7-Agent Orchestration Pipeline
+              </h3>
+              <span className="text-[11px] font-medium text-rg-muted">
+                Click any agent node to inspect its findings &amp; evidence references
+              </span>
+            </div>
+            <div className="mt-4 overflow-x-auto pb-1">
+              <div className="flex min-w-[780px] items-center justify-between gap-1.5">
+                {active.steps.map((s, idx) => {
+                  const isFocused = selectedStep === s.step_order;
+                  const shortName = s.agent_name.replace(" Agent", "");
+                  const statusRing =
+                    s.status === "COMPLETED"
+                      ? "border-teal-300 bg-rg-mint-soft/80 text-teal-900"
+                      : s.status === "WARNING"
+                        ? "border-amber-300 bg-amber-50/90 text-amber-900"
+                        : s.status === "ERROR"
+                          ? "border-rose-300 bg-rose-50/90 text-rose-900"
+                          : "border-slate-200 bg-slate-50/90 text-slate-600";
+                  return (
+                    <div key={s.step_order} className="flex flex-1 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedStep((prev) => (prev === s.step_order ? null : s.step_order))
+                        }
+                        className={`flex w-full flex-col items-center rounded-2xl border p-2.5 text-center transition ${
+                          isFocused
+                            ? "border-rg-primary bg-rg-blue-soft/75 ring-2 ring-rg-blue"
+                            : "border-slate-200/80 bg-white/90 hover:border-rg-blue hover:bg-rg-blue-soft/35"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold ${statusRing}`}
+                        >
+                          {s.step_order}
+                        </span>
+                        <span className="mt-1.5 line-clamp-2 text-[10.5px] font-bold leading-tight text-rg-ink">
+                          {shortName}
+                        </span>
+                        <span
+                          className={`mt-1 rounded-full border px-1.5 py-0 text-[9px] font-bold uppercase ${statusRing}`}
+                        >
+                          {s.status}
+                        </span>
+                      </button>
+                      {idx < active.steps.length - 1 && (
+                        <span aria-hidden="true" className="shrink-0 text-sm font-bold text-blue-400">
+                          →
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </GlassCard>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <GlassCard className="lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-rg-ink">
@@ -192,7 +256,12 @@ export function AgentsView({ user }: AgentsViewProps) {
                 return (
                   <li
                     key={s.step_order}
-                    className="rounded-2xl border border-slate-200/70 bg-white/85 p-3.5 text-xs"
+                    onClick={() => setSelectedStep(s.step_order)}
+                    className={`cursor-pointer rounded-2xl border p-3.5 text-xs transition ${
+                      selectedStep === s.step_order
+                        ? "border-rg-primary bg-rg-blue-soft/45 ring-1 ring-rg-blue"
+                        : "border-slate-200/70 bg-white/85 hover:border-rg-blue/70"
+                    }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -279,6 +348,7 @@ export function AgentsView({ user }: AgentsViewProps) {
             </GlassCard>
           </div>
         </div>
+        </>
       )}
     </div>
   );

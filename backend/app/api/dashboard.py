@@ -59,6 +59,7 @@ def get_dashboard_summary(user: CurrentUserDep, db: DbDep) -> dict[str, Any]:
     model_comparison: list[dict[str, Any]] = []
     trend_breakdown: list[dict[str, Any]] = []
     growth_series: list[dict[str, Any]] = []
+    network_specimens: list[dict[str, Any]] = []
 
     if can_analyze:
         batches = (
@@ -110,6 +111,57 @@ def get_dashboard_summary(user: CurrentUserDep, db: DbDep) -> dict[str, Any]:
                         "obs_count": cnt_i,
                     }
                 )
+
+            # Virtual specimens for interactive synthetic network diagram (real DB rows)
+            sp_net_stmt = (
+                select(ResearchSpecimen)
+                .where(ResearchSpecimen.dataset_batch_id == latest_batch.id)
+                .order_by(ResearchSpecimen.chainage_index.asc())
+                .limit(12)
+            )
+            if allowed is not None:
+                sp_net_stmt = sp_net_stmt.where(ResearchSpecimen.division_scope.in_(allowed))
+            net_specs = db.execute(sp_net_stmt).scalars().all()
+            if net_specs:
+                spec_ids = [s.id for s in net_specs]
+                obs_net = (
+                    db.execute(
+                        select(DefectObservation)
+                        .where(
+                            DefectObservation.specimen_id.in_(spec_ids),
+                            DefectObservation.is_duplicate_flag.is_(False),
+                        )
+                        .order_by(DefectObservation.id.desc())
+                    )
+                    .scalars()
+                    .all()
+                )
+                latest_obs_by_spec: dict[str, DefectObservation] = {}
+                for ob in obs_net:
+                    if ob.specimen_id and ob.specimen_id not in latest_obs_by_spec:
+                        latest_obs_by_spec[ob.specimen_id] = ob
+                for sp in net_specs:
+                    lo = latest_obs_by_spec.get(sp.id)
+                    meta = sp.metadata_json or {}
+                    network_specimens.append(
+                        {
+                            "id": sp.id,
+                            "batch_id": latest_batch.id,
+                            "batch_code": latest_batch.batch_code,
+                            "specimen_code": sp.specimen_code,
+                            "specimen_type": sp.specimen_type,
+                            "division_scope": sp.division_scope,
+                            "corridor_label": sp.corridor_label,
+                            "chainage_index": round(float(sp.chainage_index), 2),
+                            "pattern_profile": str(meta.get("pattern_profile", "SYNTHETIC_DEMO")),
+                            "latest_size_index": (
+                                round(float(lo.size_index), 2)
+                                if lo is not None and lo.size_index is not None
+                                else None
+                            ),
+                            "latest_severity": lo.severity_label if lo is not None else "UNKNOWN",
+                        }
+                    )
 
         sp_stmt = select(func.count(ResearchSpecimen.id))
         run_stmt = select(func.count(InspectionRun.id))
@@ -270,6 +322,7 @@ def get_dashboard_summary(user: CurrentUserDep, db: DbDep) -> dict[str, Any]:
         "growth_series": growth_series,
         "model_comparison": model_comparison,
         "trend_breakdown": trend_breakdown,
+        "network_specimens": network_specimens,
         "workflow_readiness": workflow_readiness,
         "recent_activity": recent_activity,
         "data_source_type": "synthetic",

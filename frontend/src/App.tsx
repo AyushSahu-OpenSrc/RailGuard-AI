@@ -203,6 +203,8 @@ export function App() {
   const [activeView, setActiveView] = useState<AppView>("overview");
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
+  const [selectedTwinSpecimenId, setSelectedTwinSpecimenId] = useState<string | null>(null);
+  const [selectedTwinBatchId, setSelectedTwinBatchId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [quickSearch, setQuickSearch] = useState("");
@@ -760,10 +762,69 @@ export function App() {
           )}
 
           <main className="pb-6">
+            {(activeView === "comparisons" ||
+              activeView === "trends" ||
+              activeView === "predictions") &&
+              user.permissions.includes("analysis:read") && (
+                <div
+                  role="navigation"
+                  aria-label="Defect Growth Analytics suite"
+                  className="rg-glass mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-rg-muted">
+                      Defect Growth Analytics
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: "comparisons", label: "Inspection Comparison" },
+                          { id: "trends", label: "Growth Trends" },
+                          { id: "predictions", label: "ML Forecasts & CI" },
+                        ] as const
+                      ).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setActiveView(item.id)}
+                          className={`rounded-xl px-3 py-1 text-xs font-semibold transition ${
+                            activeView === item.id
+                              ? "bg-rg-primary text-white shadow-sm"
+                              : "border border-slate-200 bg-white/85 text-rg-ink hover:border-rg-blue hover:bg-rg-blue-soft/50"
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveView("digital_twin")}
+                      className="rounded-lg border border-rg-lavender bg-rg-lavender-soft/70 px-2.5 py-1 text-[11px] font-semibold text-rg-lavender-accent hover:bg-rg-lavender"
+                    >
+                      3D Digital Twin →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveView("reports")}
+                      className="rounded-lg border border-rg-blue bg-rg-blue-soft/70 px-2.5 py-1 text-[11px] font-semibold text-blue-900 hover:bg-rg-blue"
+                    >
+                      Reports →
+                    </button>
+                  </div>
+                </div>
+              )}
             {activeView === "overview" && (
               <SecurityOverview
                 user={user}
                 onNavigate={(view) => setActiveView(view)}
+                onSelectSpecimenForTwin={(specimenId, batchId) => {
+                  setSelectedTwinSpecimenId(specimenId);
+                  setSelectedTwinBatchId(batchId);
+                  setActiveView("digital_twin");
+                }}
                 onStartGuidedDemo={handleStartGuidedDemo}
                 demoBusy={demoBusy}
                 demoProgress={demoProgress}
@@ -807,7 +868,11 @@ export function App() {
                 <PredictionsView />
               )}
               {activeView === "digital_twin" && user.permissions.includes("analysis:read") && (
-                <DigitalTwinView />
+                <DigitalTwinView
+                  initialSpecimenId={selectedTwinSpecimenId}
+                  initialBatchId={selectedTwinBatchId}
+                  onNavigate={(view) => setActiveView(view)}
+                />
               )}
               {activeView === "agents" && user.permissions.includes("analysis:read") && (
                 <AgentsView user={user} />

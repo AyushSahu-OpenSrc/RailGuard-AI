@@ -3,8 +3,14 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 import { ApiError, fetchDatasets, fetchTwinSpecimens } from "../api";
-import type { DatasetBatch, TwinSpecimenItem } from "../types";
+import type { AppView, DatasetBatch, TwinSpecimenItem } from "../types";
 import { AlertBanner, EmptyState, GlassCard, StatusBadge } from "./ui";
+
+interface DigitalTwinViewProps {
+  initialSpecimenId?: string | null;
+  initialBatchId?: string | null;
+  onNavigate?: (view: AppView) => void;
+}
 
 type ScenarioMode = "observed" | "linear" | "forecast" | "upper90";
 
@@ -24,7 +30,11 @@ function isWebGlSupported(): boolean {
   }
 }
 
-export function DigitalTwinView() {
+export function DigitalTwinView({
+  initialSpecimenId = null,
+  initialBatchId = null,
+  onNavigate,
+}: DigitalTwinViewProps = {}) {
   const [batches, setBatches] = useState<DatasetBatch[]>([]);
   const [batchId, setBatchId] = useState("");
   const [specimens, setSpecimens] = useState<TwinSpecimenItem[]>([]);
@@ -41,10 +51,14 @@ export function DigitalTwinView() {
     fetchDatasets()
       .then((list) => {
         setBatches(list);
-        if (list[0]) setBatchId(list[0].id);
+        if (initialBatchId && list.some((b) => b.id === initialBatchId)) {
+          setBatchId(initialBatchId);
+        } else if (list[0]) {
+          setBatchId(list[0].id);
+        }
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : "Could not load batches."));
-  }, []);
+  }, [initialBatchId]);
 
   useEffect(() => {
     if (!batchId) return;
@@ -52,15 +66,19 @@ export function DigitalTwinView() {
       .then((res) => {
         setSpecimens(res.specimens);
         setAssumptions(res.assumptions ?? []);
-        if (res.specimens[0]) {
-          setSelectedId(res.specimens[0].id);
-          setStepIdx(Math.max(0, res.specimens[0].timeline.length - 1));
+        const match = initialSpecimenId
+          ? res.specimens.find((s) => s.id === initialSpecimenId)
+          : undefined;
+        const chosen = match ?? res.specimens[0];
+        if (chosen) {
+          setSelectedId(chosen.id);
+          setStepIdx(Math.max(0, chosen.timeline.length - 1));
         }
       })
       .catch((err) =>
         setError(err instanceof ApiError ? err.message : "Could not load virtual specimens."),
       );
-  }, [batchId]);
+  }, [batchId, initialSpecimenId]);
 
   const specimen = useMemo(
     () => specimens.find((s) => s.id === selectedId) ?? specimens[0] ?? null,
@@ -408,8 +426,41 @@ export function DigitalTwinView() {
                   <dd><StatusBadge tone="blue">{activePoint?.severity_label ?? "N/A"}</StatusBadge></dd>
                 </div>
               </dl>
+              {specimen.timeline.length >= 2 && (
+                <div className="mt-4 rounded-xl border border-rg-blue/60 bg-rg-blue-soft/35 p-3">
+                  <p className="text-[11px] font-bold text-blue-900">
+                    Synthetic Progression Sparkline
+                  </p>
+                  <svg viewBox="0 0 220 56" className="mt-1.5 h-14 w-full" aria-label="Specimen progression sparkline">
+                    <polyline
+                      fill="none"
+                      stroke="#2563eb"
+                      strokeWidth="2.2"
+                      points={specimen.timeline
+                        .map((pt, i) => {
+                          const x = 10 + (i / Math.max(1, specimen.timeline.length - 1)) * 165;
+                          const y = 48 - Math.min(95, Math.max(0, pt.size_index)) * 0.42;
+                          return `${x.toFixed(1)},${y.toFixed(1)}`;
+                        })
+                        .join(" ")}
+                    />
+                    {specimen.forecast && (() => {
+                      const lastPt = specimen.timeline[specimen.timeline.length - 1]!;
+                      const x1 = 175;
+                      const y1 = 48 - Math.min(95, Math.max(0, lastPt.size_index)) * 0.42;
+                      const y2 = 48 - Math.min(95, Math.max(0, specimen.forecast.predicted_size_index)) * 0.42;
+                      return (
+                        <>
+                          <line x1={x1} y1={y1} x2={208} y2={y2} stroke="#7c3aed" strokeWidth="2" strokeDasharray="3 2" />
+                          <circle cx={208} cy={y2} r="3.5" fill="#7c3aed" />
+                        </>
+                      );
+                    })()}
+                  </svg>
+                </div>
+              )}
               {specimen.forecast && (
-                <div className="mt-4 rounded-xl border border-rg-lavender bg-rg-lavender-soft/80 p-3 text-xs">
+                <div className="mt-3 rounded-xl border border-rg-lavender bg-rg-lavender-soft/80 p-3 text-xs">
                   <p className="font-bold text-rg-lavender-accent">Latest Synthetic Forecast</p>
                   <p className="mt-1 font-mono text-rg-ink">
                     +{specimen.forecast.horizon_runs} cycle: {specimen.forecast.predicted_size_index.toFixed(2)} idx
@@ -417,6 +468,24 @@ export function DigitalTwinView() {
                   <p className="text-[11px] text-rg-muted">
                     90% CI: [{specimen.forecast.interval_lower_90?.toFixed(1)}, {specimen.forecast.interval_upper_90?.toFixed(1)}]
                   </p>
+                </div>
+              )}
+              {onNavigate && (
+                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("trends")}
+                    className="rg-btn-secondary !px-2.5 !py-1.5 !text-[11px]"
+                  >
+                    Growth Trends →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("predictions")}
+                    className="rg-btn-secondary !px-2.5 !py-1.5 !text-[11px]"
+                  >
+                    ML Forecasts →
+                  </button>
                 </div>
               )}
             </GlassCard>

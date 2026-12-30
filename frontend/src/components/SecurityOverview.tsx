@@ -3,6 +3,7 @@ import { lazy, Suspense, type FormEvent, useCallback, useEffect, useState } from
 import { ApiError, checkAbacScope, fetchDashboardSummary, fetchDivisions } from "../api";
 import { GUIDED_WORKFLOW_STEPS } from "../guidedDemo";
 import type { AppView, DashboardSummary, ScopeCheckResponse, UserProfile } from "../types";
+import { SyntheticNetworkMap } from "./SyntheticNetworkMap";
 import { AlertBanner, GlassCard, KpiTile, StatusBadge } from "./ui";
 
 const CommandCenterCharts = lazy(() =>
@@ -12,6 +13,7 @@ const CommandCenterCharts = lazy(() =>
 interface SecurityOverviewProps {
   user: UserProfile;
   onNavigate?: (view: AppView) => void;
+  onSelectSpecimenForTwin?: (specimenId: string, batchId: string) => void;
   onStartGuidedDemo?: () => Promise<void> | void;
   demoBusy?: boolean;
   demoProgress?: string | null;
@@ -35,6 +37,7 @@ const PERMISSION_OPTIONS = [
 export function SecurityOverview({
   user,
   onNavigate,
+  onSelectSpecimenForTwin,
   onStartGuidedDemo,
   demoBusy = false,
   demoProgress = null,
@@ -212,6 +215,15 @@ export function SecurityOverview({
             />
           </div>
         </section>
+      )}
+
+      {/* Interactive Synthetic Network Diagram */}
+      {canAnalyze && onNavigate && (summary?.network_specimens?.length ?? 0) > 0 && (
+        <SyntheticNetworkMap
+          specimens={summary?.network_specimens ?? []}
+          onNavigate={onNavigate}
+          onSelectSpecimenForTwin={onSelectSpecimenForTwin}
+        />
       )}
 
       {/* 8-Step Interactive Evaluator Workflow Pipeline */}

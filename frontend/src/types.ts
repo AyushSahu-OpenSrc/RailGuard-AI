@@ -279,6 +279,20 @@ export interface HumanReviewItem {
   certification_note: string;
 }
 
+export interface NetworkSpecimenNode {
+  id: string;
+  batch_id: string;
+  batch_code: string;
+  specimen_code: string;
+  specimen_type: string;
+  division_scope: string;
+  corridor_label: string;
+  chainage_index: number;
+  pattern_profile: string;
+  latest_size_index: number | null;
+  latest_severity: string;
+}
+
 export interface DashboardSummary {
   metrics: {
     dataset_batches: number;
@@ -338,6 +352,7 @@ export interface DashboardSummary {
     agents_run: boolean;
     reports_ready: boolean;
   };
+  network_specimens?: NetworkSpecimenNode[];
   recent_activity: {
     id: number;
     action: string;
